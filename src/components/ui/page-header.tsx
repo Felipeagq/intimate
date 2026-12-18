@@ -43,6 +43,9 @@ export function PageHeader({
   const h1 = useRef<HTMLHeadingElement>(null);
 
   const enApp = cabecera !== null;
+  // Fuera de la app (el panel) la cabecera es mínima: título y, si hace falta,
+  // una línea de explicación. Sin rótulo superior.
+  const minimo = !enApp;
   const fijar = cabecera?.fijar;
   const limpiar = cabecera?.limpiar;
   const volverHref = volver?.href;
@@ -79,7 +82,12 @@ export function PageHeader({
   }, [fijar, title]);
 
   return (
-    <div className="relative mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 lg:mb-6">
+    <div
+      className={cn(
+        "relative mb-5 flex flex-wrap justify-between gap-x-4 gap-y-3 lg:mb-6",
+        minimo ? "items-center" : "items-end",
+      )}
+    >
       {/* pr-12 deja sitio a la foto de la cuenta, que va arriba a la derecha. */}
       <div
         className={cn(
@@ -98,13 +106,20 @@ export function PageHeader({
               {volver.etiqueta}
             </Link>
           )}
-          {eyebrow && (
+          {eyebrow && !minimo && (
             <p className="text-accent text-xs font-medium tracking-wide uppercase">
               {eyebrow}
             </p>
           )}
-          <div className="mt-1 flex items-start gap-1">
-            <h1 ref={h1} className="text-3xl sm:text-4xl">
+          <div className={cn("flex items-start gap-1", !minimo && "mt-1")}>
+            <h1
+              ref={h1}
+              className={
+                minimo
+                  ? "text-[1.75rem] leading-tight font-semibold"
+                  : "text-3xl sm:text-4xl"
+              }
+            >
               {title}
             </h1>
             {description && enApp && (
@@ -125,6 +140,7 @@ export function PageHeader({
             <p
               className={cn(
                 "text-muted mt-1 max-w-prose leading-relaxed",
+                minimo && "text-sm",
                 enApp && !ayudaAbierta && "hidden lg:block",
               )}
             >

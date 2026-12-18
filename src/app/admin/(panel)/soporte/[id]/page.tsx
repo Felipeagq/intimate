@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowLeft, Lock, UserX } from "lucide-react";
+import { Lock, UserX } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
@@ -32,7 +31,10 @@ export default async function DetalleCuentaPage({
   if (!detalle) {
     return (
       <div>
-        <PageHeader eyebrow="Soporte" title="Cuenta no encontrada" />
+        <PageHeader
+          title="Cuenta no encontrada"
+          volver={{ href: "/admin/soporte", etiqueta: "Soporte" }}
+        />
         <EmptyState
           flat
           icon={UserX}
@@ -52,16 +54,8 @@ export default async function DetalleCuentaPage({
 
   return (
     <div>
-      <Link
-        href="/admin/soporte"
-        className="text-muted hover:text-foreground mb-4 flex cursor-pointer items-center gap-1.5 text-sm transition-colors duration-200"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Soporte
-      </Link>
-
       <PageHeader
-        eyebrow="Soporte"
+        volver={{ href: "/admin/soporte", etiqueta: "Soporte" }}
         title={detalle.email}
         description={`Cuenta creada el ${formatDate(detalle.creada, { day: "numeric", month: "long", year: "numeric" })}`}
         action={<Badge tone={TONO_ESTADO[detalle.estado as keyof typeof TONO_ESTADO] ?? "neutral"}>{detalle.estado}</Badge>}

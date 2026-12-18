@@ -154,7 +154,7 @@ export default async function SistemaPage() {
         </Card>
 
         <Card flat className="p-6">
-          <h2 className="text-xl">Configuración</h2>
+          <h2 className="text-xl">Variables de entorno</h2>
           <div className="mt-4 grid gap-5 sm:grid-cols-2">
             {config.grupos.map((g) => (
               <div key={g.grupo}>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Inbox, StickyNote, MailCheck, TriangleAlert } from "lucide-react";
+import { Inbox, StickyNote, MailCheck, TriangleAlert } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
@@ -31,7 +31,10 @@ export default async function MensajePage({
   if (!datos) {
     return (
       <div>
-        <PageHeader eyebrow="Bandeja" title="Mensaje no encontrado" />
+        <PageHeader
+          title="Mensaje no encontrado"
+          volver={{ href: "/admin/bandeja", etiqueta: "Bandeja" }}
+        />
         <EmptyState
           flat
           icon={Inbox}
@@ -52,18 +55,10 @@ export default async function MensajePage({
 
   return (
     <div>
-      <Link
-        href="/admin/bandeja"
-        className="text-muted hover:text-foreground mb-4 flex cursor-pointer items-center gap-1.5 text-sm transition-colors duration-200"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Bandeja
-      </Link>
-
       <PageHeader
-        eyebrow={CATEGORIAS[ticket.categoria as Categoria] ?? ticket.categoria}
+        volver={{ href: "/admin/bandeja", etiqueta: "Bandeja" }}
         title={ticket.email}
-        description={`Recibido el ${formatDate(ticket.createdAt, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`}
+        description={`${CATEGORIAS[ticket.categoria as Categoria] ?? ticket.categoria} · Recibido el ${formatDate(ticket.createdAt, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`}
         action={
           <div className="flex flex-wrap gap-2">
             {urgente && <Badge tone="danger">Urgente</Badge>}

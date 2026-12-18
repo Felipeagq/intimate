@@ -53,7 +53,7 @@ export function TarjetaMetrica({
           <p
             className={cn(
               "font-display leading-none tabular-nums",
-              destacada ? "text-5xl" : "text-3xl",
+              destacada ? "text-4xl" : "text-2xl",
             )}
           >
             {dato.valor.toLocaleString("es")}

@@ -1,7 +1,12 @@
 import { desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { emailEvents } from "../db/schema-sistema";
-import { env, almacenamientoHabilitado, correoHabilitado } from "../env";
+import {
+  env,
+  almacenamientoHabilitado,
+  correoHabilitado,
+  mfaAdminObligatorio,
+} from "../env";
 import { probarSendGrid } from "../email";
 import { probarAlmacenamiento } from "./almacenamiento";
 import { probarApiBiblica } from "./biblia";
@@ -148,6 +153,14 @@ export function revisarConfiguracion(): {
   ) {
     avisos.push(
       "BETTER_AUTH_URL apunta a localhost en producción: los enlaces de los correos llevarían a cada persona a su propio ordenador.",
+    );
+  }
+
+  // Es la única señal de que el panel está entrando con menos protección de la
+  // normal; se muestra aquí y no en cada pantalla.
+  if (!mfaAdminObligatorio) {
+    avisos.push(
+      "El segundo factor del panel está desactivado (ADMIN_MFA_OBLIGATORIO=false): ahora basta la contraseña para entrar.",
     );
   }
 

@@ -5,11 +5,8 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { AdminNav } from "@/components/admin-nav";
 import { LogoMark } from "@/components/brand/logo";
-import { Badge } from "@/components/ui/badge";
-import { CerrarSesionAdmin } from "@/components/cerrar-sesion-admin";
+import { UsuarioAdmin } from "@/components/usuario-admin";
 import type { Rol } from "@/server/auth-admin";
-
-const TONO_ROL = { admin: "honey", soporte: "info", lectura: "neutral" } as const;
 
 const FOCALIZABLES =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -25,10 +22,12 @@ const FOCALIZABLES =
  */
 export function AdminMenuMovil({
   rol,
+  nombre,
   email,
   nuevos,
 }: {
   rol: Rol;
+  nombre: string;
   email: string;
   nuevos: number;
 }) {
@@ -82,13 +81,10 @@ export function AdminMenuMovil({
 
   return (
     <div className="md:hidden">
-      <header className="bg-background/85 sticky top-0 z-40 -mx-3 mb-4 flex items-center justify-between px-3 py-3 backdrop-blur-md sm:-mx-4 sm:px-4">
+      <header className="bg-background/90 sticky top-0 z-40 flex h-14 items-center justify-between border-b px-4 backdrop-blur-sm sm:px-6">
         <Link href="/admin" className="flex cursor-pointer items-center gap-2.5">
-          <LogoMark className="size-7" />
-          <span className="font-display text-lg">Intimate</span>
-          <Badge tone="neutral" className="text-[0.6rem]">
-            Panel
-          </Badge>
+          <LogoMark className="size-6" />
+          <span className="text-[0.9375rem] font-semibold">Intimate</span>
         </Link>
 
         <button
@@ -102,12 +98,12 @@ export function AdminMenuMovil({
           }
           aria-expanded={abierto}
           aria-controls="menu-panel"
-          className="glass glass-hover relative flex size-11 cursor-pointer items-center justify-center"
+          className="hover:bg-ink-700/6 relative -mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 dark:hover:bg-white/8"
         >
-          <Menu className="size-5" aria-hidden />
+          <Menu className="size-5" strokeWidth={1.75} aria-hidden />
           {nuevos > 0 && (
             <span
-              className="bg-honey-500 ring-background absolute -top-1 -right-1 size-3 rounded-full ring-2"
+              className="bg-honey-500 ring-background absolute top-2 right-2 size-2.5 rounded-full ring-2"
               aria-hidden
             />
           )}
@@ -132,30 +128,28 @@ export function AdminMenuMovil({
             role="dialog"
             aria-modal="true"
             aria-label="Menú del panel"
-            className="bg-background absolute inset-y-0 right-0 flex w-[min(20rem,88vw)] flex-col gap-5 overflow-y-auto rounded-l-3xl p-4 shadow-2xl"
+            className="bg-ink-950 text-cream-100 absolute inset-y-0 left-0 flex w-[min(18rem,86vw)] flex-col overflow-y-auto shadow-2xl"
           >
-            <div className="flex items-center justify-between">
-              <p className="font-display text-lg">Menú</p>
+            <div className="flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
+              <span className="flex items-center gap-2.5">
+                <LogoMark className="size-7" />
+                <span className="text-[0.9375rem] font-semibold">Intimate</span>
+              </span>
               <button
                 type="button"
                 onClick={cerrar}
                 aria-label="Cerrar el menú"
-                className="glass glass-hover flex size-11 cursor-pointer items-center justify-center"
+                className="text-cream-100/70 hover:text-cream-100 flex size-11 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 hover:bg-white/8"
               >
-                <X className="size-5" aria-hidden />
+                <X className="size-5" strokeWidth={1.75} aria-hidden />
               </button>
             </div>
 
-            <AdminNav rol={rol} nuevos={nuevos} alNavegar={() => setAbierto(false)} />
-
-            <div className="panel mt-auto p-4">
-              <p className="text-muted text-xs">Sesión</p>
-              <p className="mt-1 truncate text-sm font-medium">{email}</p>
-              <Badge tone={TONO_ROL[rol]} className="mt-2">
-                {rol}
-              </Badge>
-              <CerrarSesionAdmin />
+            <div className="flex-1 px-3 pt-2 pb-4">
+              <AdminNav rol={rol} nuevos={nuevos} alNavegar={() => setAbierto(false)} />
             </div>
+
+            <UsuarioAdmin nombre={nombre} email={email} rol={rol} />
           </div>
         </div>
       )}

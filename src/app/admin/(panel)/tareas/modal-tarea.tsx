@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CalendarDays,
+  Columns3,
   ExternalLink,
   FileText,
   Flag,
@@ -386,7 +387,7 @@ export function ModalTarea({
         // seleccionar texto y soltar fuera del modal no debe cerrarlo.
         if (e.target === dialogo.current && pulsadoFuera.current) solicitarCierre();
       }}
-      className="bg-background text-foreground m-auto w-[calc(100%-1.5rem)] max-w-2xl overflow-hidden rounded-3xl border border-[var(--glass-border)] p-0 shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-sm"
+      className="bg-background text-foreground m-auto w-[calc(100%-1.5rem)] max-w-2xl overflow-hidden rounded-2xl border border-[var(--glass-border)] p-0 shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-sm"
     >
       <div className="flex max-h-[92dvh] flex-col">
         {detalle === undefined && !errorCarga && (
@@ -433,7 +434,7 @@ export function ModalTarea({
                   required
                   disabled={!puedeOperar}
                   placeholder="Título de la tarea"
-                  className="font-display placeholder:text-muted/60 focus-visible:ring-honey-500 w-full rounded-lg bg-transparent text-2xl leading-snug outline-none focus-visible:ring-2"
+                  className="font-display placeholder:text-muted/60 focus-visible:ring-honey-500 w-full rounded-lg bg-transparent text-xl leading-snug outline-none focus-visible:ring-2"
                 />
                 <p id="modal-tarea-titulo" className="text-muted mt-1 text-xs">
                   Creada por {detalle.creadoPor} · {detalle.creada}
@@ -511,7 +512,7 @@ export function ModalTarea({
                     </Select>
                   </Fila>
 
-                  <Fila icono={Flag} etiqueta="Columna" htmlFor="tarea-columna">
+                  <Fila icono={Columns3} etiqueta="Columna" htmlFor="tarea-columna">
                     <Select
                       id="tarea-columna"
                       value={borrador.columna}

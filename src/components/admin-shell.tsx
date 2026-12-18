@@ -10,11 +10,11 @@ export function AdminShell({
   nota?: string;
 }) {
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
+    <main className="admin-ui bg-background text-foreground grid min-h-dvh place-items-center p-4 text-sm">
       <div className="w-full max-w-md">
         <div className="mb-8 flex items-center justify-center gap-2.5">
           <LogoMark className="size-7" />
-          <span className="font-display text-lg">Intimate</span>
+          <span className="text-[0.9375rem] font-semibold">Intimate</span>
           <Badge tone="neutral" className="text-[0.6rem]">
             Panel
           </Badge>

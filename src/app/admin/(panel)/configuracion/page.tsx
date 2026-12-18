@@ -59,9 +59,8 @@ export default async function ConfiguracionPage() {
           />
 
           <p className="text-muted mt-4 text-xs leading-relaxed">
-            {mfaAdminObligatorio
-              ? "El segundo factor es obligatorio para todo el equipo. "
-              : "El segundo factor está desactivado (ADMIN_MFA_OBLIGATORIO=false). "}
+            {mfaAdminObligatorio &&
+              "El segundo factor es obligatorio para todo el equipo. "}
             La sesión del panel dura 8 horas y no sirve en la app, ni la de la
             app aquí. El registro público está desactivado: solo entran las
             cuentas que crea un admin, por invitación o con una contraseña.

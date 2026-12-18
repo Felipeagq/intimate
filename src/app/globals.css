@@ -330,3 +330,85 @@
   pointer-events: none;
   opacity: 0.55;
 }
+
+/* ============================================================
+   Panel de administración — minimalista
+   Todo lo de aquí solo aplica dentro de `.admin-ui`: la app de los
+   novios conserva su estilo de vidrio. Se logra redefiniendo los
+   mismos tokens, así los componentes compartidos no cambian.
+   ============================================================ */
+
+/* Sin el fondo aurora: el panel es plano. */
+body:has(.admin-ui) .aurora {
+  display: none;
+}
+
+.admin-ui {
+  --bg-base: var(--color-cream-50);
+  --glass-bg: #fff;
+  --glass-bg-strong: #fff;
+  --glass-border: rgb(67 54 54 / 0.11);
+  --glass-ring: transparent;
+  --glass-shadow: 0 0 #0000;
+  --radius-glass: 0.75rem;
+  /* Botones y campos: menos redondos y sin sombra de color. */
+  --radius-button: 0.5rem;
+  --radius-control: 0.5rem;
+  --shadow-button: none;
+  background-color: var(--bg-base);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .admin-ui {
+    --bg-base: var(--color-ink-950);
+    --glass-bg: rgb(255 255 255 / 0.03);
+    --glass-bg-strong: rgb(255 255 255 / 0.04);
+    --glass-border: rgb(255 255 255 / 0.09);
+  }
+}
+
+:root[data-theme="dark"] .admin-ui {
+  --bg-base: var(--color-ink-950);
+  --glass-bg: rgb(255 255 255 / 0.03);
+  --glass-bg-strong: rgb(255 255 255 / 0.04);
+  --glass-border: rgb(255 255 255 / 0.09);
+}
+
+/* Con ratón, controles más compactos. Al tacto se conservan los 44px y los
+   16px de letra (por debajo de 16px, iOS hace zoom al enfocar un campo). */
+@media (pointer: fine) {
+  .admin-ui {
+    --h-button-sm: 2.25rem;
+    --h-button-md: 2.5rem;
+    --h-control: 2.5rem;
+    --fs-control: 0.875rem;
+  }
+}
+
+.admin-ui :is(.glass, .glass-strong) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.admin-ui .glass-hover:hover {
+  box-shadow: none;
+  background-color: color-mix(in srgb, var(--fg-base) 5%, var(--glass-bg-strong));
+}
+
+/* Escala tipográfica: base de 14px, títulos en la fuente de texto. */
+.admin-ui :is(h1, h2, h3, h4),
+.admin-ui .font-display {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.011em;
+}
+
+.admin-ui h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.admin-ui h3 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}

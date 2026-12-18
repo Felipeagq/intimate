@@ -22,9 +22,9 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { PageHeader } from "@/components/ui/page-header";
 import { cn, formatDateOnly } from "@/lib/utils";
 import {
   COLUMNAS,
@@ -78,6 +78,12 @@ function useHoy() {
 }
 
 type FiltroPersona = "todos" | "sin" | string;
+
+const PUNTO_COLUMNA: Record<ColumnaId, string> = {
+  por_hacer: "bg-slate-400",
+  en_curso: "bg-sky-500",
+  hecho: "bg-emerald-500",
+};
 
 /**
  * Tablero de tres columnas.
@@ -217,10 +223,54 @@ export function TableroTareas({
 
   return (
     <div>
+      <PageHeader
+        title="Tareas"
+        description={
+          puedeOperar
+            ? undefined
+            : "Solo lectura: tu rol puede ver las tareas pero no cambiarlas."
+        }
+        action={
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+              <Search
+                className="text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar…"
+                aria-label="Buscar tareas por título"
+                className="pl-10"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFiltrosAbiertos((v) => !v)}
+              aria-expanded={filtrosAbiertos}
+              aria-controls="filtros-tablero"
+              className="hover:bg-ink-700/5 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors duration-150 sm:hidden dark:hover:bg-white/5"
+            >
+              <SlidersHorizontal className="size-4" aria-hidden />
+              Filtros
+              {filtrosActivos > 0 && (
+                <span className="bg-ink-700 text-cream-100 dark:bg-honey-300 dark:text-ink-700 flex size-5 items-center justify-center rounded-full text-xs">
+                  {filtrosActivos}
+                  <span className="sr-only"> activos</span>
+                </span>
+              )}
+            </button>
+          </div>
+        }
+      />
+
       {error && (
         <p
           role="alert"
-          className="mb-3 flex items-start gap-2 rounded-2xl bg-red-600/12 px-4 py-3 text-sm text-red-900 dark:text-red-200"
+          className="mb-3 flex items-start gap-2 rounded-lg bg-red-600/12 px-4 py-3 text-sm text-red-900 dark:text-red-200"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
           {error}
@@ -228,39 +278,12 @@ export function TableroTareas({
       )}
 
       {/* ------------------------------------------------------- filtros */}
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="relative min-w-0 flex-1 basis-44 sm:max-w-64 sm:flex-none">
-          <Search
-            className="text-muted pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar…"
-            aria-label="Buscar tareas por título"
-            className="min-h-10 pl-10 pointer-coarse:min-h-11"
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setFiltrosAbiertos((v) => !v)}
-          aria-expanded={filtrosAbiertos}
-          aria-controls="filtros-tablero"
-          className="border-ink-700/15 hover:bg-ink-700/5 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors duration-200 sm:hidden dark:border-white/15 dark:hover:bg-white/5"
-        >
-          <SlidersHorizontal className="size-4" aria-hidden />
-          Filtros
-          {filtrosActivos > 0 && (
-            <span className="bg-ink-700 text-cream-100 dark:bg-honey-300 dark:text-ink-700 flex size-5 items-center justify-center rounded-full text-xs">
-              {filtrosActivos}
-              <span className="sr-only"> activos</span>
-            </span>
-          )}
-        </button>
-
+      <div
+        className={cn(
+          "mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mb-4",
+          !filtrosAbiertos && !hayFiltros && "max-sm:hidden",
+        )}
+      >
         <div
           id="filtros-tablero"
           className={cn(
@@ -283,7 +306,7 @@ export function TableroTareas({
                 alPulsar={() => setPersona(persona === m.id ? "todos" : m.id)}
               >
                 <InicialPersona nombre={m.nombre} />
-                <span className="max-w-28 truncate">{m.nombre}</span>
+                <NombreCorto nombre={m.nombre} todos={miembros} />
               </ChipFiltro>
             ))}
             <ChipFiltro
@@ -297,7 +320,7 @@ export function TableroTareas({
           <div
             role="group"
             aria-label="Filtrar por prioridad"
-            className="bg-ink-700/8 inline-flex flex-wrap gap-0.5 rounded-full p-0.5 dark:bg-white/8"
+            className="bg-ink-700/6 inline-flex flex-wrap gap-0.5 rounded-lg p-0.5 dark:bg-white/6"
           >
             <ChipFiltro
               activo={prioridad === "todas"}
@@ -349,16 +372,20 @@ export function TableroTareas({
               data-columna={columna}
               aria-labelledby={`col-${columna}`}
               className={cn(
-                "rounded-3xl bg-ink-700/5 p-2.5 transition-colors duration-200 dark:bg-white/5",
+                "bg-ink-700/[0.03] rounded-xl border p-2 transition-colors duration-200 dark:bg-white/[0.03]",
                 sobreEsta && "ring-honey-500 ring-2",
               )}
             >
-              <header className="mb-2 flex items-center justify-between gap-2 px-1">
-                <h2 id={`col-${columna}`} className="text-lg">
+              <header className="mb-2 flex items-center gap-2 px-1.5 pt-0.5">
+                <span
+                  aria-hidden
+                  className={cn("size-2 shrink-0 rounded-full", PUNTO_COLUMNA[columna])}
+                />
+                <h2 id={`col-${columna}`} className="text-sm font-semibold">
                   {titulo}
                 </h2>
-                <Badge
-                  tone="neutral"
+                <span
+                  className="text-muted text-xs tabular-nums"
                   aria-label={
                     visibles.length === lista.length
                       ? `${lista.length} tareas`
@@ -368,7 +395,7 @@ export function TableroTareas({
                   {visibles.length === lista.length
                     ? lista.length
                     : `${visibles.length}/${lista.length}`}
-                </Badge>
+                </span>
               </header>
 
               <ul className="min-h-12 space-y-1.5">
@@ -454,7 +481,7 @@ function ChipFiltro({
       aria-pressed={activo}
       className={cn(
         // 36px con ratón, 44px al tacto.
-        "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors duration-200 pointer-coarse:min-h-11",
+        "inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-150 pointer-coarse:min-h-11 pointer-coarse:px-3",
         activo
           ? segmentado
             ? "bg-background text-foreground shadow-sm"
@@ -464,6 +491,35 @@ function ChipFiltro({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Primer nombre, para que el filtro quepa en una línea. Si dos personas
+ * comparten primer nombre se muestra completo; el nombre entero siempre está
+ * disponible para quien usa un lector de pantalla.
+ */
+function NombreCorto({
+  nombre,
+  todos,
+}: {
+  nombre: string;
+  todos: MiembroEquipo[];
+}) {
+  const primero = (n: string) => n.trim().split(/\s+/)[0] ?? n;
+  const corto = primero(nombre);
+  const repetido = todos.filter((m) => primero(m.nombre) === corto).length > 1;
+  const visible = repetido ? nombre : corto;
+
+  return (
+    <>
+      <span className="max-w-28 truncate" title={nombre}>
+        {visible}
+      </span>
+      {visible !== nombre && (
+        <span className="sr-only">{nombre.slice(visible.length)}</span>
+      )}
+    </>
   );
 }
 
@@ -545,105 +601,111 @@ function TarjetaTarea({
       data-tarjeta={tarjeta.id}
       onPointerDown={puedeOperar ? alPulsar : undefined}
       className={cn(
-        "panel p-2.5 transition-opacity duration-200 select-none",
+        "panel flex transition-opacity duration-200 select-none",
         puedeOperar && "pointer-fine:cursor-grab",
         atenuada && "opacity-40",
       )}
     >
-      <div className="flex items-start gap-2">
-        <a
-          href={href}
-          // Sin esto el navegador arrastra el enlace por su cuenta y cancela
-          // el arrastre de la tarjeta.
-          draggable={false}
-          onClick={(e) => {
-            // Con Ctrl, ⌘ o Mayús se deja al navegador abrir el enlace aparte.
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-            e.preventDefault();
-            alAbrir();
-          }}
-          className="min-w-0 flex-1 cursor-pointer text-sm leading-snug font-medium break-words hover:underline"
+      {/* El asa solo se ve al tacto: con ratón se arrastra de cualquier punto.
+          Es una franja de lado a lado de la tarjeta para que sea fácil de acertar. */}
+      {puedeOperar && (
+        <span
+          data-asa
+          aria-hidden
+          className="text-muted hidden w-7 shrink-0 cursor-grab touch-none items-center justify-center pointer-coarse:flex"
         >
-          {tarjeta.titulo}
-        </a>
-        {tarjeta.asignado && (
-          <span title={`Asignada a ${tarjeta.asignado.nombre}`}>
-            <InicialPersona nombre={tarjeta.asignado.nombre} />
-            <span className="sr-only">Asignada a {tarjeta.asignado.nombre}</span>
-          </span>
-        )}
-      </div>
-
-      <div className="text-muted mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <span className="text-foreground bg-ink-700/8 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-medium dark:bg-white/10">
-          <span className={cn("size-2 rounded-full", prioridad.punto)} aria-hidden />
-          <span className="sr-only">Prioridad </span>
-          {tituloDePrioridad(tarjeta.prioridad)}
+          <GripVertical className="size-4" />
         </span>
+      )}
 
-        {tarjeta.fechaLimite && estado && (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
-              ESTILO_FECHA[estado],
-            )}
+      <div className={cn("min-w-0 flex-1 p-2.5", puedeOperar && "pointer-coarse:pl-0")}>
+        <div className="flex items-start gap-2">
+          <a
+            href={href}
+            // Sin esto el navegador arrastra el enlace por su cuenta y cancela
+            // el arrastre de la tarjeta.
+            draggable={false}
+            onClick={(e) => {
+              // Con Ctrl, ⌘ o Mayús se deja al navegador abrir el enlace aparte.
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              alAbrir();
+            }}
+            className="min-w-0 flex-1 cursor-pointer text-sm leading-snug font-medium break-words hover:underline"
           >
-            <CalendarDays className="size-3.5" aria-hidden />
-            <span className="sr-only">Fecha límite </span>
-            {formatDateOnly(tarjeta.fechaLimite, { day: "numeric", month: "short" })}
-            {TEXTO_FECHA[estado] && (
-              <span className="sr-only"> ({TEXTO_FECHA[estado]})</span>
-            )}
-          </span>
-        )}
-
-        {tarjeta.comentarios > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <MessageSquare className="size-3.5" aria-hidden />
-            {tarjeta.comentarios}
-            <span className="sr-only">
-              {tarjeta.comentarios === 1 ? " comentario" : " comentarios"}
+            {tarjeta.titulo}
+          </a>
+          {tarjeta.asignado && (
+            <span title={`Asignada a ${tarjeta.asignado.nombre}`}>
+              <InicialPersona nombre={tarjeta.asignado.nombre} />
+              <span className="sr-only">Asignada a {tarjeta.asignado.nombre}</span>
             </span>
-          </span>
-        )}
-        {tarjeta.adjuntos > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <Paperclip className="size-3.5" aria-hidden />
-            {tarjeta.adjuntos}
-            <span className="sr-only">
-              {tarjeta.adjuntos === 1 ? " archivo" : " archivos"}
-            </span>
-          </span>
-        )}
+          )}
+        </div>
 
-        {puedeOperar && (
-          <div className="-my-1 ml-auto flex shrink-0 items-center">
-            {/* El asa solo se ve al tacto: con ratón se arrastra de cualquier punto. */}
+        <div className="text-muted mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="text-foreground inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 font-medium">
+            <span className={cn("size-1.5 rounded-full", prioridad.punto)} aria-hidden />
+            <span className="sr-only">Prioridad </span>
+            {tituloDePrioridad(tarjeta.prioridad)}
+          </span>
+
+          {tarjeta.fechaLimite && estado && (
             <span
-              data-asa
-              aria-hidden
-              className="text-muted hidden size-11 cursor-grab touch-none items-center justify-center pointer-coarse:flex"
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium",
+                ESTILO_FECHA[estado],
+              )}
             >
-              <GripVertical className="size-5" />
+              <CalendarDays className="size-3.5" aria-hidden />
+              <span className="sr-only">Fecha límite </span>
+              {formatDateOnly(tarjeta.fechaLimite, { day: "numeric", month: "short" })}
+              {TEXTO_FECHA[estado] && (
+                <span className="sr-only"> ({TEXTO_FECHA[estado]})</span>
+              )}
             </span>
-            {anterior && (
-              <BotonMover
-                etiqueta={`Mover a ${tituloDeColumna(anterior)}`}
-                alPulsar={() => alMover(anterior)}
-                grande={<ArrowUp className="size-4" aria-hidden />}
-                ancha={<ArrowLeft className="size-4" aria-hidden />}
-              />
-            )}
-            {siguiente && (
-              <BotonMover
-                etiqueta={`Mover a ${tituloDeColumna(siguiente)}`}
-                alPulsar={() => alMover(siguiente)}
-                grande={<ArrowDown className="size-4" aria-hidden />}
-                ancha={<ArrowRight className="size-4" aria-hidden />}
-              />
-            )}
-          </div>
-        )}
+          )}
+
+          {tarjeta.comentarios > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <MessageSquare className="size-3.5" aria-hidden />
+              {tarjeta.comentarios}
+              <span className="sr-only">
+                {tarjeta.comentarios === 1 ? " comentario" : " comentarios"}
+              </span>
+            </span>
+          )}
+          {tarjeta.adjuntos > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Paperclip className="size-3.5" aria-hidden />
+              {tarjeta.adjuntos}
+              <span className="sr-only">
+                {tarjeta.adjuntos === 1 ? " archivo" : " archivos"}
+              </span>
+            </span>
+          )}
+
+          {puedeOperar && (
+            <div className="-my-1 -mr-1 ml-auto flex shrink-0 items-center">
+              {anterior && (
+                <BotonMover
+                  etiqueta={`Mover a ${tituloDeColumna(anterior)}`}
+                  alPulsar={() => alMover(anterior)}
+                  grande={<ArrowUp className="size-4" aria-hidden />}
+                  ancha={<ArrowLeft className="size-4" aria-hidden />}
+                />
+              )}
+              {siguiente && (
+                <BotonMover
+                  etiqueta={`Mover a ${tituloDeColumna(siguiente)}`}
+                  alPulsar={() => alMover(siguiente)}
+                  grande={<ArrowDown className="size-4" aria-hidden />}
+                  ancha={<ArrowRight className="size-4" aria-hidden />}
+                />
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -652,7 +714,7 @@ function TarjetaTarea({
 /**
  * Con una sola columna por fila (móvil) mover es subir o bajar; con tres
  * columnas lado a lado (escritorio) es ir a izquierda o derecha. Con ratón el
- * botón es pequeño (32px) porque se arrastra; al tacto mide 44px.
+ * botón es pequeño (28px) porque se arrastra; al tacto mide 44px.
  */
 function BotonMover({
   etiqueta,
@@ -671,7 +733,7 @@ function BotonMover({
       onClick={alPulsar}
       aria-label={etiqueta}
       title={etiqueta}
-      className="text-muted hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 hover:bg-ink-700/8 pointer-coarse:size-11 dark:hover:bg-white/10"
+      className="text-muted hover:text-foreground flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors duration-150 hover:bg-ink-700/8 pointer-coarse:size-11 dark:hover:bg-white/10"
     >
       <span className="lg:hidden">{grande}</span>
       <span className="hidden lg:inline">{ancha}</span>

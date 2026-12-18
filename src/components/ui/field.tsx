@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 const control = [
-  "w-full rounded-2xl px-4 py-3 text-base",
+  "w-full rounded-[var(--radius-control,1rem)] px-4 py-2.5 text-[length:var(--fs-control,1rem)]",
   "bg-white/55 dark:bg-white/6",
   "border border-[var(--glass-border)]",
   "text-foreground placeholder:text-muted/70",
@@ -27,14 +27,14 @@ export function Label({
 }
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
-  return <input className={cn(control, "min-h-12", className)} {...props} />;
+  return <input className={cn(control, "min-h-[var(--h-control,3rem)]", className)} {...props} />;
 }
 
 export function Select({
   className,
   ...props
 }: React.ComponentProps<"select">) {
-  return <select className={cn(control, "min-h-12", className)} {...props} />;
+  return <select className={cn(control, "min-h-[var(--h-control,3rem)]", className)} {...props} />;
 }
 
 export function Textarea({
