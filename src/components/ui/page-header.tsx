@@ -3,15 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Info } from "lucide-react";
-import { useCabecera, type Volver } from "@/components/cabecera-app";
+import {
+  BotonCuenta,
+  useCabecera,
+  type Volver,
+} from "@/components/cabecera-app";
 import { cn } from "@/lib/utils";
 
 /**
  * Cabecera de página.
  *
- * Dentro de la app (hay barra superior) se comporta como una app nativa:
- *  - registra su título y su pantalla de retorno en la barra, que muestra el
- *    título cuando el grande sale de la vista al desplazarse;
+ * Dentro de la app (hay cabecera móvil) se comporta como una app nativa:
+ *  - registra su título y su pantalla de retorno en la barra superior, que
+ *    aparece con el título cuando el grande sale de la vista al desplazarse;
+ *  - lleva la foto de la persona (entrada a Ajustes) arriba a la derecha;
  *  - la explicación (`description`) queda tras un icono ⓘ en el móvil, para
  *    que no ocupe media pantalla; en escritorio se ve siempre.
  * Fuera de la app (panel de admin) es un encabezado normal.
@@ -22,13 +27,16 @@ export function PageHeader({
   description,
   action,
   volver,
+  leading,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   action?: React.ReactNode;
-  /** Pantalla a la que se vuelve: flecha en la barra (móvil) y enlace (escritorio). */
+  /** Pantalla a la que se vuelve: enlace sobre el título y flecha en la barra. */
   volver?: Volver;
+  /** Algo a la izquierda del título, como las fotos de la pareja. */
+  leading?: React.ReactNode;
 }) {
   const cabecera = useCabecera();
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
@@ -71,50 +79,62 @@ export function PageHeader({
   }, [fijar, title]);
 
   return (
-    <div className="mt-1 mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 lg:mt-0 lg:mb-6">
-      <div className="min-w-0">
-        {volver && (
-          <Link
-            href={volver.href}
-            className="text-muted hover:text-foreground mb-2 hidden min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium lg:inline-flex"
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-            {volver.etiqueta}
-          </Link>
+    <div className="relative mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 lg:mb-6">
+      {/* pr-12 deja sitio a la foto de la cuenta, que va arriba a la derecha. */}
+      <div
+        className={cn(
+          "flex min-w-0 items-center gap-4",
+          enApp && "pr-12 lg:pr-0",
         )}
-        {eyebrow && (
-          <p className="text-accent text-xs font-medium tracking-wide uppercase">
-            {eyebrow}
-          </p>
-        )}
-        <div className="mt-1 flex items-center gap-1">
-          <h1 ref={h1} className="text-3xl sm:text-4xl">
-            {title}
-          </h1>
-          {description && enApp && (
-            <button
-              type="button"
-              onClick={() => setAyudaAbierta((v) => !v)}
-              aria-expanded={ayudaAbierta}
-              aria-label={ayudaAbierta ? "Ocultar la explicación" : "Qué es esto"}
-              className="text-muted hover:text-foreground flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 lg:hidden"
+      >
+        {leading}
+        <div className="min-w-0">
+          {volver && (
+            <Link
+              href={volver.href}
+              className="text-muted hover:text-foreground -ml-1 inline-flex min-h-11 cursor-pointer items-center gap-1 pr-2 text-sm font-medium"
             >
-              <Info className="size-5" aria-hidden />
-            </button>
+              <ChevronLeft className="size-4" aria-hidden />
+              {volver.etiqueta}
+            </Link>
+          )}
+          {eyebrow && (
+            <p className="text-accent text-xs font-medium tracking-wide uppercase">
+              {eyebrow}
+            </p>
+          )}
+          <div className="mt-1 flex items-start gap-1">
+            <h1 ref={h1} className="text-3xl sm:text-4xl">
+              {title}
+            </h1>
+            {description && enApp && (
+              <button
+                type="button"
+                onClick={() => setAyudaAbierta((v) => !v)}
+                aria-expanded={ayudaAbierta}
+                aria-label={
+                  ayudaAbierta ? "Ocultar la explicación" : "Qué es esto"
+                }
+                className="text-muted hover:text-foreground -mt-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 sm:-mt-0.5 lg:hidden"
+              >
+                <Info className="size-5" aria-hidden />
+              </button>
+            )}
+          </div>
+          {description && (
+            <p
+              className={cn(
+                "text-muted mt-1 max-w-prose leading-relaxed",
+                enApp && !ayudaAbierta && "hidden lg:block",
+              )}
+            >
+              {description}
+            </p>
           )}
         </div>
-        {description && (
-          <p
-            className={cn(
-              "text-muted mt-1 max-w-prose leading-relaxed",
-              enApp && !ayudaAbierta && "hidden lg:block",
-            )}
-          >
-            {description}
-          </p>
-        )}
       </div>
       {action}
+      {enApp && <BotonCuenta className="absolute top-0 right-0" />}
     </div>
   );
 }

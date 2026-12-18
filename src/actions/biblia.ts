@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { contextoApp } from "@/server/session";
+import { contextoParaAccion } from "@/server/session";
 import {
   buscarPasaje as buscar,
   type ResultadoPasaje,
@@ -20,7 +20,7 @@ export async function buscarPasaje(
   referencia: string,
   uso: "devocional" | "promesa" = "devocional",
 ): Promise<ResultadoPasaje> {
-  await contextoApp();
+  await contextoParaAccion();
 
   const datos = esquema.safeParse({ referencia, uso });
   if (!datos.success) return { ok: false, error: "Esa cita no es válida." };

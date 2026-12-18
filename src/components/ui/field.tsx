@@ -30,6 +30,13 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input className={cn(control, "min-h-12", className)} {...props} />;
 }
 
+export function Select({
+  className,
+  ...props
+}: React.ComponentProps<"select">) {
+  return <select className={cn(control, "min-h-12", className)} {...props} />;
+}
+
 export function Textarea({
   className,
   ...props

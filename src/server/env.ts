@@ -43,6 +43,14 @@ const schema = z.object({
     .transform((v) => v?.replace(/^\/+|\/+$/g, "") || ""),
   S3_AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
   S3_AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+
+  // Segundo factor del panel admin. Obligatorio salvo que se apague a
+  // propósito con ADMIN_MFA_OBLIGATORIO=false (solo para desarrollo o una
+  // emergencia): con él apagado basta la contraseña para entrar al panel.
+  ADMIN_MFA_OBLIGATORIO: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -59,6 +67,9 @@ export const env = parsed.data;
 export const googleHabilitado = Boolean(
   env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET,
 );
+
+/** Si el equipo del panel debe tener y usar el segundo factor. */
+export const mfaAdminObligatorio = env.ADMIN_MFA_OBLIGATORIO;
 
 export const correoHabilitado = Boolean(env.SENDGRID_API_KEY && env.EMAIL);
 

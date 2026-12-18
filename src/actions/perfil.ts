@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { contextoApp } from "@/server/session";
+import { contextoParaAccion } from "@/server/session";
 import { db } from "@/server/db/client";
 import { user } from "@/server/db/schema";
 import { esZonaValida } from "@/server/modules/zona";
@@ -36,7 +36,7 @@ export async function actualizarPerfil(entrada: {
   telefono?: string;
 }): Promise<Resultado> {
   try {
-    const ctx = await contextoApp();
+    const ctx = await contextoParaAccion();
     const datos = esquema.parse(entrada);
 
     await db
@@ -75,7 +75,7 @@ export async function fijarZonaHoraria(
   automatica: boolean,
 ): Promise<Resultado> {
   try {
-    const ctx = await contextoApp();
+    const ctx = await contextoParaAccion();
 
     if (!esZonaValida(zona)) {
       return { ok: false, error: "Esa zona horaria no es válida." };

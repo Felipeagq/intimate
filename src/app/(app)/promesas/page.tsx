@@ -16,7 +16,6 @@ export default async function PromesasPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Promesas"
         title="Tu banco de promesas"
         description="Lo que Dios te ha dicho, con el contexto de cuándo lo recibiste. Con el tiempo se vuelve un registro de su fidelidad."
       />

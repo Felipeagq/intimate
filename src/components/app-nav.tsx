@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, BookOpen, HandHeart, Sparkles, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { AvisosNavegacion } from "@/server/modules/avisos";
 
 const items = [
   { href: "/inicio", label: "Inicio", icon: Home },
@@ -13,7 +14,27 @@ const items = [
   { href: "/pareja", label: "Pareja", icon: Users },
 ];
 
-export function BottomNav() {
+/** ¿Hay algo esperando a la persona en esta sección? */
+function hayAviso(href: string, avisos: AvisosNavegacion) {
+  if (href === "/devocional") return avisos.devocional;
+  if (href === "/pareja") return avisos.pareja > 0;
+  return false;
+}
+
+/** Punto de "te toca": el texto oculto lo dice a quien usa lector de pantalla. */
+function Punto() {
+  return (
+    <>
+      <span
+        className="ring-background absolute -top-0.5 -right-1 size-2.5 rounded-full bg-amber-600 ring-2"
+        aria-hidden
+      />
+      <span className="sr-only"> (tienes algo pendiente)</span>
+    </>
+  );
+}
+
+export function BottomNav({ avisos }: { avisos: AvisosNavegacion }) {
   const pathname = usePathname();
 
   return (
@@ -30,14 +51,17 @@ export function BottomNav() {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-1 transition-colors duration-200",
+              "flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-0.5 transition-colors duration-200",
               active
                 ? "bg-honey-300 text-ink-700"
                 : "text-muted hover:text-foreground",
             )}
           >
-            <Icon className="size-5" aria-hidden />
-            <span className="text-[0.65rem] leading-none font-medium">
+            <span className="relative">
+              <Icon className="size-5" aria-hidden />
+              {hayAviso(href, avisos) && <Punto />}
+            </span>
+            <span className="text-[0.7rem] leading-none font-medium">
               {label}
             </span>
           </Link>
@@ -47,7 +71,7 @@ export function BottomNav() {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ avisos }: { avisos: AvisosNavegacion }) {
   const pathname = usePathname();
 
   return (
@@ -66,7 +90,10 @@ export function Sidebar() {
                 : "text-muted hover:text-foreground hover:bg-white/50 dark:hover:bg-white/8",
             )}
           >
-            <Icon className="size-5" aria-hidden />
+            <span className="relative">
+              <Icon className="size-5" aria-hidden />
+              {hayAviso(href, avisos) && <Punto />}
+            </span>
             {label}
           </Link>
         );

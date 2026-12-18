@@ -4,7 +4,7 @@ import { twoFactor } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "./db/client";
 import * as adminSchema from "./db/schema-admin";
-import { env } from "./env";
+import { env, mfaAdminObligatorio } from "./env";
 
 export const ROLES = ["admin", "soporte", "lectura"] as const;
 export type Rol = (typeof ROLES)[number];
@@ -60,10 +60,17 @@ export const authAdmin = betterAuth({
   verification: { modelName: "adminVerification" },
 
   plugins: [
-    twoFactor({
-      issuer: "Intimate Panel",
-      schema: { twoFactor: { modelName: "adminTwoFactor" } },
-    }),
+    // Con el segundo factor apagado el plugin ni se registra, para que
+    // tampoco se pida el código a quien ya lo tenía activado. Al volver a
+    // encenderlo, esas cuentas siguen con su configuración.
+    ...(mfaAdminObligatorio
+      ? [
+          twoFactor({
+            issuer: "Intimate Panel",
+            schema: { twoFactor: { modelName: "adminTwoFactor" } },
+          }),
+        ]
+      : []),
     nextCookies(),
   ],
 

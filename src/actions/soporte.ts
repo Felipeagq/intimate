@@ -1,6 +1,6 @@
 "use server";
 
-import { contextoApp } from "@/server/session";
+import { contextoParaAccion } from "@/server/session";
 import { crearTicket } from "@/server/modules/soporte";
 
 export type Resultado = { ok: true } | { ok: false; error: string };
@@ -14,7 +14,7 @@ export async function enviarMensajeApp(
   categoria: string,
   mensaje: string,
 ): Promise<Resultado> {
-  const ctx = await contextoApp();
+  const ctx = await contextoParaAccion();
 
   try {
     await crearTicket({

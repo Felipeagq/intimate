@@ -1,59 +1,21 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Check, Eye, HandHeart, Loader2, Pencil, Search, Sprout } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Check, Loader2, Pencil, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { buscarPasaje } from "@/actions/biblia";
 
-/** Bloque numerado de un formulario: el número da el orden de un vistazo. */
-export function Seccion({
-  numero,
-  titulo,
-  ayuda,
-  children,
-}: {
-  numero: number;
-  titulo: string;
-  ayuda?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card className="p-5 sm:p-6">
-      <div className="mb-4 flex items-start gap-3">
-        <span
-          className="bg-honey-300 text-ink-700 flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-medium"
-          aria-hidden
-        >
-          {numero}
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-lg leading-8">{titulo}</h2>
-          {ayuda && (
-            <p className="text-muted text-sm leading-relaxed">{ayuda}</p>
-          )}
-        </div>
-      </div>
-      {children}
-    </Card>
-  );
-}
-
 /**
- * Secciones 1 y 2 de los formularios de devocional: el pasaje y su texto.
+ * El pasaje y su texto, para los formularios de devocional. No lleva tarjeta:
+ * el formulario que lo usa la pone, para que pasaje, aviso y botón queden en
+ * una sola en vez de repartirse en tres.
  *
  * El texto se trae solo al salir del campo del pasaje, siempre que todavía no
  * haya texto: si la persona ya escribió o editó algo, no se le pisa. Los
  * campos llevan `name` para que el formulario los lea con FormData.
  */
-export function SeccionesPasaje({
-  placeholder,
-  numeroInicial = 1,
-}: {
-  placeholder: string;
-  numeroInicial?: number;
-}) {
+export function CamposPasaje({ placeholder }: { placeholder: string }) {
   const [pasaje, setPasaje] = useState("");
   const [texto, setTexto] = useState("");
   const [editando, setEditando] = useState(false);
@@ -86,11 +48,12 @@ export function SeccionesPasaje({
   };
 
   return (
-    <Seccion
-      numero={numeroInicial}
-      titulo="Pasaje"
-      ayuda="¿Qué vas a leer hoy? Escribe la cita y busca el texto."
-    >
+    <div>
+      <h2 className="text-lg">Pasaje</h2>
+      <p className="text-muted mb-3 text-sm leading-relaxed">
+        ¿Qué vas a leer hoy? Escribe la cita y busca el texto.
+      </p>
+
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           id="pasaje"
@@ -127,7 +90,7 @@ export function SeccionesPasaje({
       </div>
       <input type="hidden" name="texto" value={texto} />
 
-      <div aria-live="polite" className="mt-2 min-h-5 text-xs">
+      <div aria-live="polite" className="text-xs [&:not(:empty)]:mt-2">
         {pendiente ? (
           <p className="text-muted flex items-center gap-1.5">
             <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -174,63 +137,6 @@ export function SeccionesPasaje({
         <Pencil className="size-3.5" aria-hidden />
         {editando ? "Listo" : texto ? "Editar el texto" : "Escribir el texto a mano"}
       </button>
-    </Seccion>
-  );
-}
-
-const SOAP = [
-  { icono: Eye, titulo: "Observación", ayuda: "Qué dice el texto" },
-  { icono: Sprout, titulo: "Aplicación", ayuda: "Qué cambia en tu semana" },
-  { icono: HandHeart, titulo: "Oración", ayuda: "Se lo dices a Dios" },
-] as const;
-
-/** Sección "Qué sigue" del devocional personal: explica SOAP en una línea. */
-export function SeccionQueSigueSoap({ numero }: { numero: number }) {
-  return (
-    <Seccion
-      numero={numero}
-      titulo="Qué sigue"
-      ayuda="Método SOAP: observas el texto, lo aplicas a tu semana y lo conviertes en oración."
-    >
-      <ol className="grid grid-cols-3 gap-2" aria-label="Secciones del devocional">
-        {SOAP.map((p) => (
-          <li
-            key={p.titulo}
-            className="bg-ink-700/6 rounded-2xl p-3 text-center dark:bg-white/8"
-          >
-            <p.icono className="mx-auto size-5" aria-hidden />
-            <span className="mt-1.5 block text-xs font-medium">{p.titulo}</span>
-            <span className="text-muted mt-0.5 hidden text-xs sm:block">
-              {p.ayuda}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="text-muted mt-3 text-xs">
-        Unos 10 minutos. El borrador se guarda al avanzar.
-      </p>
-    </Seccion>
-  );
-}
-
-/** Sección "Qué sigue" del devocional de pareja. */
-export function SeccionQueSigueParejas({
-  numero,
-  nombrePareja,
-}: {
-  numero: number;
-  nombrePareja: string;
-}) {
-  return (
-    <Seccion
-      numero={numero}
-      titulo="Qué sigue"
-      ayuda={`Cada uno escribe por separado. Las respuestas se revelan cuando tú y ${nombrePareja} terminen.`}
-    >
-      <p className="text-muted text-sm leading-relaxed">
-        {nombrePareja} verá el pasaje en cuanto lo guardes. Solo hay un
-        devocional de pareja al día.
-      </p>
-    </Seccion>
+    </div>
   );
 }

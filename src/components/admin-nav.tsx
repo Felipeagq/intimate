@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   ScrollText,
   Settings2,
+  SquareKanban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Rol } from "@/server/auth-admin";
@@ -27,6 +28,8 @@ const items = [
     icon: Inbox,
     roles: ["admin", "soporte"] as const,
   },
+  // Trabajo interno del equipo: lo ven los tres roles; operar lo exige cada acción.
+  { href: "/admin/tareas", label: "Tareas", icon: SquareKanban, roles: null },
   {
     href: "/admin/sistema",
     label: "Sistema",

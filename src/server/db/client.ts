@@ -9,6 +9,7 @@ import * as auditSchema from "./schema-audit";
 import * as adminInvitesSchema from "./schema-admin-invites";
 import * as sistemaSchema from "./schema-sistema";
 import * as soporteSchema from "./schema-soporte";
+import * as tareasSchema from "./schema-tareas";
 
 /**
  * Driver WebSocket, no HTTP.
@@ -45,6 +46,7 @@ export const db = drizzle(pool, {
     ...adminInvitesSchema,
     ...sistemaSchema,
     ...soporteSchema,
+    ...tareasSchema,
   },
 });
 export type Db = typeof db;

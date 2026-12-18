@@ -10,8 +10,10 @@ import { adminClient } from "@/lib/auth-admin-client";
 
 export function AdminEntrarForm({
   cuentaCreada = false,
+  mfaObligatorio = true,
 }: {
   cuentaCreada?: boolean;
+  mfaObligatorio?: boolean;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -40,7 +42,7 @@ export function AdminEntrarForm({
     // Con 2FA activo, el plugin ya redirigió a /admin/verificar.
     if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) return;
 
-    router.push("/admin/configurar-mfa");
+    router.push(mfaObligatorio ? "/admin/configurar-mfa" : "/admin");
     router.refresh();
   };
 
@@ -48,8 +50,10 @@ export function AdminEntrarForm({
     <Card flat className="p-7">
       <h1 className="text-2xl">Acceso del equipo</h1>
       <p className="text-muted mt-2 text-sm leading-relaxed">
-        Solo para cuentas del equipo, con segundo factor obligatorio. Esta
-        sesión no sirve para entrar como usuario de la app.
+        {mfaObligatorio
+          ? "Solo para cuentas del equipo, con segundo factor obligatorio. "
+          : "Solo para cuentas del equipo. "}
+        Esta sesión no sirve para entrar como usuario de la app.
       </p>
 
       {cuentaCreada && (

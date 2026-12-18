@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { contextoApp } from "@/server/session";
+import { contextoParaAccion } from "@/server/session";
 import { db } from "@/server/db/client";
 import { user } from "@/server/db/schema";
 import {
@@ -23,7 +23,7 @@ export async function pedirPermisoDeSubida(
   tamano: number,
 ): Promise<Resultado<{ url: string; clave: string }>> {
   try {
-    const ctx = await contextoApp();
+    const ctx = await contextoParaAccion();
 
     if (!almacenamientoHabilitado) {
       return {
@@ -50,7 +50,7 @@ export async function pedirPermisoDeSubida(
 /** Paso 2: confirmada la subida, se guarda la ruta y se borra la anterior. */
 export async function confirmarFoto(clave: string): Promise<Resultado<null>> {
   try {
-    const ctx = await contextoApp();
+    const ctx = await contextoParaAccion();
 
     // La ruta la generó el servidor, pero llega de vuelta desde el cliente:
     // se vuelve a comprobar que pertenezca a quien la envía.
@@ -86,7 +86,7 @@ export async function confirmarFoto(clave: string): Promise<Resultado<null>> {
 
 export async function quitarFoto(): Promise<Resultado<null>> {
   try {
-    const ctx = await contextoApp();
+    const ctx = await contextoParaAccion();
 
     const actual = await db.query.user.findFirst({
       where: eq(user.id, ctx.userId),

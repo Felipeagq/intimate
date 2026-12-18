@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, EyeOff, Lock, Save } from "lucide-react";
+import { Check, EyeOff, Lock, Plus, Save } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,7 @@ import { Field, Input } from "@/components/ui/field";
 import { EditorEnriquecido } from "@/components/editor-enriquecido";
 import { TextoEnriquecido } from "@/components/texto-enriquecido";
 import { Mensaje } from "./mensaje";
-import {
-  Seccion,
-  SeccionesPasaje,
-  SeccionQueSigueParejas,
-} from "./pasaje-campos";
+import { CamposPasaje } from "./pasaje-campos";
 import {
   crearDevocionalDePareja,
   guardarRespuestaDevocional,
@@ -36,6 +32,9 @@ export type DevocionalPareja = {
 /**
  * Elegir el pasaje del día. Cualquiera de los dos puede proponerlo, y solo
  * cabe uno por día: el servidor rechaza el segundo con un mensaje.
+ *
+ * Todo va en una tarjeta: el pasaje, el aviso de cómo sigue y el botón. El
+ * título es opcional y queda plegado hasta que alguien lo pide.
  */
 export function FormularioPasajePareja({
   nombrePareja,
@@ -46,6 +45,7 @@ export function FormularioPasajePareja({
   alCrear?: (id: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [conTitulo, setConTitulo] = useState(false);
   const [pendiente, iniciar] = useTransition();
 
   const crear = (datos: FormData) =>
@@ -64,23 +64,48 @@ export function FormularioPasajePareja({
     });
 
   return (
-    <form action={crear} className="max-w-xl space-y-4">
-      <SeccionesPasaje placeholder="Eclesiastés 4:9-12" />
-      <Seccion numero={2} titulo="Título" ayuda="Opcional: una frase para recordarlo.">
-        <Field htmlFor="titulo" label="Título">
-          <Input
-            id="titulo"
-            name="titulo"
-            maxLength={120}
-            placeholder="Cordón de tres dobleces"
-          />
-        </Field>
-      </Seccion>
-      <SeccionQueSigueParejas numero={3} nombrePareja={nombrePareja} />
-      <Button type="submit" loading={pendiente} className="w-full sm:w-auto">
-        Empezar el devocional
-      </Button>
-      <Mensaje error={error} />
+    <form action={crear} className="max-w-xl">
+      <Card className="space-y-3 p-5 sm:p-6">
+        <CamposPasaje placeholder="Eclesiastés 4:9-12" />
+
+        {conTitulo ? (
+          <Field
+            htmlFor="titulo"
+            label="Título"
+            hint="Una frase para recordarlo"
+          >
+            <Input
+              id="titulo"
+              name="titulo"
+              maxLength={120}
+              placeholder="Cordón de tres dobleces"
+              autoFocus
+            />
+          </Field>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConTitulo(true)}
+            className="text-accent inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium underline"
+          >
+            <Plus className="size-3.5" aria-hidden />
+            Añadir un título
+          </button>
+        )}
+
+        <p className="text-muted text-sm leading-relaxed">
+          {nombrePareja} verá el pasaje en cuanto lo guardes. Cada uno escribe por
+          separado y las respuestas se revelan cuando los dos terminan. Solo hay
+          un devocional de pareja al día.
+        </p>
+
+        <div>
+          <Button type="submit" loading={pendiente} className="w-full sm:w-auto">
+            Empezar el devocional
+          </Button>
+          <Mensaje error={error} />
+        </div>
+      </Card>
     </form>
   );
 }

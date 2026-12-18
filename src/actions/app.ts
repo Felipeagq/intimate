@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { contextoApp } from "@/server/session";
+import { contextoParaAccion } from "@/server/session";
 import * as oracionModulo from "@/server/modules/oracion";
 import * as promesasModulo from "@/server/modules/promesas";
 import * as parejaModulo from "@/server/modules/pareja";
@@ -20,11 +20,11 @@ export type Resultado<T = undefined> =
  * datos tal cual, que podría revelar estructura interna.
  */
 async function ejecutar<T>(
-  fn: (ctx: Awaited<ReturnType<typeof contextoApp>>) => Promise<T>,
+  fn: (ctx: Awaited<ReturnType<typeof contextoParaAccion>>) => Promise<T>,
   rutas: string[] = [],
 ): Promise<Resultado<T>> {
   try {
-    const ctx = await contextoApp();
+    const ctx = await contextoParaAccion();
     const datos = await fn(ctx);
     for (const ruta of rutas) revalidatePath(ruta);
     return { ok: true, datos };
@@ -39,7 +39,7 @@ async function ejecutar<T>(
   }
 }
 
-function exigirPareja(ctx: Awaited<ReturnType<typeof contextoApp>>) {
+function exigirPareja(ctx: Awaited<ReturnType<typeof contextoParaAccion>>) {
   if (!ctx.pareja) throw new Error("Todavía no estás vinculado a una pareja.");
   return ctx.pareja;
 }

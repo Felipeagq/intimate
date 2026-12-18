@@ -12,6 +12,7 @@ export default defineConfig({
     "./src/server/db/schema-admin-invites.ts",
     "./src/server/db/schema-sistema.ts",
     "./src/server/db/schema-soporte.ts",
+    "./src/server/db/schema-tareas.ts",
   ],
   out: "./drizzle",
   dialect: "postgresql",

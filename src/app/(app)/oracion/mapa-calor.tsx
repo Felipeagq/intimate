@@ -1,4 +1,3 @@
-import { Card } from "@/components/ui/card";
 import { cn, formatDate } from "@/lib/utils";
 
 const NIVELES = [
@@ -11,6 +10,15 @@ const NIVELES = [
   { clase: "bg-honey-500", texto: "devocional completo" },
 ];
 
+/** Cuántos días de los últimos cuatro meses tienen oración registrada. */
+export function diasConRegistro(dias: { nivel: number }[]) {
+  return dias.filter((d) => d.nivel >= 2).length;
+}
+
+/**
+ * Los últimos cuatro meses día por día. No lleva tarjeta ni título propios:
+ * la pantalla de Oración lo pone plegado dentro de "Tu constancia".
+ */
 export function MapaCalor({
   dias,
   constancia,
@@ -18,26 +26,18 @@ export function MapaCalor({
   dias: { fecha: string; nivel: number }[];
   constancia: number;
 }) {
-  const conRegistro = dias.filter((d) => d.nivel >= 2).length;
+  const conRegistro = diasConRegistro(dias);
 
   return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="text-xl">Últimos cuatro meses</h2>
-        <p className="text-muted text-sm">
-          {conRegistro === 0
-            ? "Sin registros todavía"
-            : `${conRegistro} ${conRegistro === 1 ? "día" : "días"} con registro`}
-        </p>
-      </div>
+    <div>
       {conRegistro === 0 && (
-        <p className="text-muted mt-1 text-sm leading-relaxed">
+        <p className="text-muted text-sm leading-relaxed">
           En cuanto registres tu primera oración, el mapa empieza a llenarse.
         </p>
       )}
 
       <div
-        className="mt-4 grid grid-flow-col gap-1 overflow-x-auto pb-2"
+        className="mt-3 grid grid-flow-col gap-1 overflow-x-auto pb-2"
         style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))" }}
         role="img"
         aria-label={`Mapa de constancia: ${constancia}% del mes con oración registrada.`}
@@ -59,6 +59,6 @@ export function MapaCalor({
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }

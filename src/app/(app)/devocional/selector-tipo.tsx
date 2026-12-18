@@ -1,7 +1,6 @@
 "use client";
 
 import { User, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 type Tono = "neutral" | "honey" | "success" | "warning";
@@ -12,7 +11,7 @@ export type Tipo = "personal" | "pareja";
 const OPCIONES = {
   personal: {
     titulo: "Personal",
-    ayuda: "Tu tiempo a solas con Dios",
+    ayuda: "A solas con Dios",
     icono: User,
   },
   pareja: {
@@ -23,30 +22,53 @@ const OPCIONES = {
 } as const;
 
 /**
- * Elegir entre devocional personal y de pareja. Cada opción dice qué es, para
- * que la diferencia no dependa de adivinar por el nombre.
+ * La marca de estado de cada opción, para verla sin ocupar una segunda línea.
+ * Lo que te toca a ti va lleno; lo que espera a tu pareja, vacío; lo ya hecho,
+ * en verde. El texto completo lo lee quien usa lector y se ve desde `sm`.
+ */
+function Marca({ tono }: { tono: Tono }) {
+  if (tono === "neutral") return null;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "size-2.5 shrink-0 rounded-full",
+        tono === "honey" && "bg-amber-600",
+        tono === "warning" && "ring-2 ring-amber-600 ring-inset",
+        tono === "success" && "bg-emerald-600",
+      )}
+    />
+  );
+}
+
+/**
+ * Elegir entre devocional personal y de pareja: un control segmentado de una
+ * sola línea. Antes eran dos tarjetas de 64 px con una explicación cada una.
  */
 export function SelectorTipo({
   valor,
   onCambiar,
   orden = ["personal", "pareja"],
   estados,
+  className,
 }: {
   valor: Tipo;
   onCambiar: (tipo: Tipo) => void;
   orden?: Tipo[];
-  /** Si se pasa, cada opción muestra en qué punto va hoy en vez de su descripción. */
+  /** Si se pasa, cada opción marca en qué punto va hoy. */
   estados?: Record<Tipo, EstadoTipo>;
+  className?: string;
 }) {
   return (
     <div
       role="radiogroup"
       aria-label="Tipo de devocional"
-      className="mb-5 grid max-w-xl grid-cols-2 gap-2"
+      className={cn("glass grid max-w-md grid-cols-2 gap-1 p-1 sm:max-w-xl", className)}
     >
       {orden.map((tipo) => {
         const { titulo, ayuda, icono: Icono } = OPCIONES[tipo];
         const activo = valor === tipo;
+        const estado = estados?.[tipo];
         return (
           <button
             key={tipo}
@@ -55,33 +77,37 @@ export function SelectorTipo({
             aria-checked={activo}
             onClick={() => onCambiar(tipo)}
             className={cn(
-              "flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border p-3.5 text-left transition-colors duration-200",
+              "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl px-3 text-sm font-medium transition-colors duration-200",
               activo
-                ? "bg-honey-300 text-ink-700 border-transparent"
-                : "glass glass-hover text-foreground",
+                ? "bg-honey-300 text-ink-700"
+                : "text-muted hover:text-foreground",
             )}
           >
-            <Icono className="size-5 shrink-0" aria-hidden />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{titulo}</span>
-              {estados ? (
-                <Badge
-                  tone={activo ? "neutral" : estados[tipo].tono}
-                  className="mt-1 text-[0.7rem]"
-                >
-                  {estados[tipo].texto}
-                </Badge>
-              ) : (
+            <Icono className="size-4 shrink-0" aria-hidden />
+            <span>{titulo}</span>
+            {estado ? (
+              <>
+                <Marca tono={estado.tono} />
+                <span className="sr-only">: {estado.texto}</span>
                 <span
                   className={cn(
-                    "block text-xs leading-snug",
+                    "hidden min-w-0 truncate text-xs font-normal sm:inline",
                     activo ? "text-ink-700/80" : "text-muted",
                   )}
                 >
-                  {ayuda}
+                  {estado.texto}
                 </span>
-              )}
-            </span>
+              </>
+            ) : (
+              <span
+                className={cn(
+                  "hidden min-w-0 truncate text-xs font-normal sm:inline",
+                  activo ? "text-ink-700/80" : "text-muted",
+                )}
+              >
+                {ayuda}
+              </span>
+            )}
           </button>
         );
       })}

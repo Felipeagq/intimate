@@ -5,12 +5,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { buttonStyles } from "@/components/ui/button";
 import { AvatarPareja } from "@/components/ui/avatar";
 import { PanelPareja } from "./panel-pareja";
-import { contextoApp } from "@/server/session";
+import { contextoApp, rachaCompartida } from "@/server/session";
 import { checkinDeLaSemana, avancePlan } from "@/server/modules/checkin";
 import { listarAcuerdos, listarAfirmaciones } from "@/server/modules/acuerdos";
 import { PLANTILLAS_ACUERDO } from "@/content/plan-noviazgo";
 import { formatDate } from "@/lib/utils";
-import { rachaDePareja } from "@/server/modules/oracion";
 import { fechaLocal, proximoHito } from "@/server/modules/fecha";
 import type { Seccion } from "./tipos";
 
@@ -60,22 +59,11 @@ export default async function ParejaPage({
     avancePlan(ctx.userId, ctx.pareja.coupleId),
     listarAcuerdos(ctx.userId, ctx.pareja.coupleId),
     listarAfirmaciones(ctx.userId, ctx.pareja.coupleId),
-    rachaDePareja(ctx.pareja.coupleId, ctx.zona),
+    rachaCompartida(ctx.pareja.coupleId, ctx.zona),
   ]);
 
   return (
     <div>
-      {/* Las dos fotos, superpuestas: lo primero que se ve al entrar. */}
-      <div className="mb-6 flex justify-center">
-        <AvatarPareja
-          unoUrl={ctx.fotoUrl}
-          unoNombre={ctx.nombre}
-          dosUrl={ctx.parejaFotoUrl}
-          dosNombre={ctx.pareja.parejaNombre}
-          tamano="xl"
-        />
-      </div>
-
       <PageHeader
         eyebrow="Espacio de pareja"
         title={`${ctx.nombre} y ${ctx.pareja.parejaNombre}`}
@@ -84,6 +72,17 @@ export default async function ParejaPage({
           month: "long",
           year: "numeric",
         })}`}
+        leading={
+          <AvatarPareja
+            unoUrl={ctx.fotoUrl}
+            unoNombre={ctx.nombre}
+            dosUrl={ctx.parejaFotoUrl}
+            dosNombre={ctx.pareja.parejaNombre}
+            tamano="md"
+            anillo="fino"
+            className="shrink-0"
+          />
+        }
       />
 
       <PanelPareja

@@ -62,8 +62,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es">
-      <body className={`${montserrat.variable} ${inriaSerif.variable}`}>
+    // Las variables de las fuentes van en <html>, no en <body>: los tokens
+    // --font-sans y --font-display se declaran en :root (globals.css) y ahí
+    // solo existen las variables definidas en el propio <html>.
+    <html lang="es" className={`${montserrat.variable} ${inriaSerif.variable}`}>
+      <body>
         <div className="aurora" aria-hidden="true" />
         {children}
         <RegisterServiceWorker />

@@ -9,7 +9,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Mensaje } from "../mensaje";
 import { FormularioPasajePareja } from "../editor-pareja";
 import { SelectorTipo, type Tipo } from "../selector-tipo";
-import { SeccionesPasaje, SeccionQueSigueSoap } from "../pasaje-campos";
+import { CamposPasaje } from "../pasaje-campos";
 import { crearDevocionalPersonal } from "@/actions/app";
 
 export function NuevoView({
@@ -26,7 +26,9 @@ export function NuevoView({
 
   return (
     <div>
-      {tienePareja && <SelectorTipo valor={modo} onCambiar={setModo} />}
+      {tienePareja && (
+        <SelectorTipo className="mb-4" valor={modo} onCambiar={setModo} />
+      )}
 
       {modo === "personal" ? (
         <FormularioPersonal alCrear={(id) => router.push(`/devocional/${id}`)} />
@@ -75,13 +77,22 @@ function FormularioPersonal({ alCrear }: { alCrear: (id: string) => void }) {
     });
 
   return (
-    <form action={crear} className="max-w-xl space-y-4">
-      <SeccionesPasaje placeholder="Salmo 23" />
-      <SeccionQueSigueSoap numero={2} />
-      <Button type="submit" loading={pendiente} className="w-full sm:w-auto">
-        Empezar el devocional
-      </Button>
-      <Mensaje error={error} />
+    <form action={crear} className="max-w-xl">
+      <Card className="space-y-3 p-5 sm:p-6">
+        <CamposPasaje placeholder="Salmo 23" />
+
+        <p className="text-muted text-sm leading-relaxed">
+          Método SOAP: observas el texto, lo aplicas a tu semana y lo conviertes
+          en oración. Unos 10 minutos; el borrador se guarda al avanzar.
+        </p>
+
+        <div>
+          <Button type="submit" loading={pendiente} className="w-full sm:w-auto">
+            Empezar el devocional
+          </Button>
+          <Mensaje error={error} />
+        </div>
+      </Card>
     </form>
   );
 }

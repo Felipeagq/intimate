@@ -13,7 +13,7 @@ import {
   ScrollText,
   type LucideIcon,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { FranjaDatos } from "@/components/ui/franja-datos";
 import { cn } from "@/lib/utils";
 import { BloqueAcuerdos } from "./bloque-acuerdos";
 import { BloqueAfirmaciones } from "./bloque-afirmaciones";
@@ -118,23 +118,36 @@ export function PanelPareja({
   return (
     <div className="space-y-4">
       {/* Racha, tiempo juntos y el próximo hito: siempre a la vista. */}
-      <Card className="divide-ink-700/10 grid grid-cols-3 divide-x p-4 dark:divide-white/10">
-        <Dato icono={Flame} valor={racha} etiqueta="Racha de pareja" unidad={racha === 1 ? "día" : "días"} />
-        <Dato icono={Heart} valor={diasJuntos} etiqueta="Juntos" unidad={diasJuntos === 1 ? "día" : "días"} />
-        <Dato
-          icono={CalendarHeart}
-          valor={hito.dias === 0 ? "¡Hoy!" : hito.dias}
-          unidad={hito.dias === 0 ? undefined : hito.dias === 1 ? "día" : "días"}
-          etiqueta={hito.etiqueta}
-        />
-      </Card>
+      <FranjaDatos
+        datos={[
+          {
+            icono: Flame,
+            valor: racha,
+            etiqueta: "Racha de pareja",
+            unidad: racha === 1 ? "día" : "días",
+          },
+          {
+            icono: Heart,
+            valor: diasJuntos,
+            etiqueta: "Juntos",
+            unidad: diasJuntos === 1 ? "día" : "días",
+          },
+          {
+            icono: CalendarHeart,
+            valor: hito.dias === 0 ? "¡Hoy!" : hito.dias,
+            unidad:
+              hito.dias === 0 ? undefined : hito.dias === 1 ? "día" : "días",
+            etiqueta: hito.etiqueta,
+          },
+        ]}
+      />
 
       {/* Pestañas fijas bajo la barra superior. */}
       <div className="sticky top-14 z-20 lg:top-0">
         <div
           role="tablist"
           aria-label="Secciones del espacio de pareja"
-          className="glass grid grid-cols-5 gap-1 p-1.5"
+          className="glass-strong grid grid-cols-5 gap-1 p-1"
         >
           {SECCIONES.map((s) => {
             const activa = seccion === s.id;
@@ -149,18 +162,18 @@ export function PanelPareja({
                 aria-controls="panel-seccion"
                 onClick={() => ir(s.id)}
                 className={cn(
-                  "relative flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[0.7rem] font-medium transition-colors duration-200",
+                  "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-xs font-medium transition-colors duration-200 sm:min-h-14",
                   activa
                     ? "bg-honey-300 text-ink-700"
                     : "text-muted hover:text-foreground",
                 )}
               >
-                <s.icono className="size-5" aria-hidden />
+                <s.icono className="hidden size-5 sm:block" aria-hidden />
                 {s.etiqueta}
                 {aviso > 0 && (
                   <>
                     <span
-                      className="absolute top-1 right-1.5 flex size-4 items-center justify-center rounded-full bg-amber-600 text-[0.6rem] font-semibold text-white"
+                      className="ring-background absolute -top-1.5 right-0 flex size-4 items-center justify-center rounded-full bg-amber-600 text-[0.6rem] font-semibold text-white ring-2"
                       aria-hidden
                     >
                       {aviso}
@@ -229,29 +242,6 @@ export function PanelPareja({
           />
         )}
       </div>
-    </div>
-  );
-}
-
-function Dato({
-  icono: Icono,
-  valor,
-  unidad,
-  etiqueta,
-}: {
-  icono: LucideIcon;
-  valor: number | string;
-  unidad?: string;
-  etiqueta: string;
-}) {
-  return (
-    <div className="flex flex-col items-center px-1 text-center">
-      <Icono className="text-accent size-5" aria-hidden />
-      <p className="font-display mt-1.5 text-2xl leading-none sm:text-3xl">
-        {valor}
-        {unidad && <span className="text-muted ml-1 text-xs">{unidad}</span>}
-      </p>
-      <p className="text-muted mt-1 text-xs leading-tight">{etiqueta}</p>
     </div>
   );
 }

@@ -24,6 +24,7 @@ import { almacenamientoHabilitado, env } from "../env";
 
 const TIPOS_PERMITIDOS = ["image/jpeg", "image/png", "image/webp"] as const;
 const TAMANO_MAXIMO = 2 * 1024 * 1024; // 2 MB tras recortar en el navegador
+const TAMANO_MAXIMO_ADJUNTO = 3 * 1024 * 1024; // 3 MB tras reducir en el navegador
 const VIGENCIA_SUBIDA = 60 * 5; // 5 minutos para completar la subida
 const VIGENCIA_LECTURA = 60 * 60; // 1 hora de vida del enlace de lectura
 
@@ -76,15 +77,25 @@ export async function firmarSubidaDeFoto(
   tipo: string,
   tamano: number,
 ) {
+  return firmarSubida(prefijoAvatares(userId), tipo, tamano, TAMANO_MAXIMO);
+}
+
+/** Valida tipo y tamaño, elige la ruta y firma el permiso de escritura. */
+async function firmarSubida(
+  prefijo: string,
+  tipo: string,
+  tamano: number,
+  maximo: number,
+) {
   if (!esTipoPermitido(tipo)) {
     throw new Error("Solo se admiten imágenes JPG, PNG o WebP.");
   }
-  if (tamano <= 0 || tamano > TAMANO_MAXIMO) {
+  if (tamano <= 0 || tamano > maximo) {
     throw new Error("La imagen supera el tamaño permitido.");
   }
 
   const extension = tipo === "image/png" ? "png" : tipo === "image/webp" ? "webp" : "jpg";
-  const clave = `${prefijoAvatares(userId)}${randomUUID()}.${extension}`;
+  const clave = `${prefijo}${randomUUID()}.${extension}`;
 
   const url = await getSignedUrl(
     s3(),
@@ -98,6 +109,29 @@ export async function firmarSubidaDeFoto(
   );
 
   return { url, clave };
+}
+
+/**
+ * Imágenes adjuntas a las tareas del panel, en la misma carpeta privada y con
+ * el mismo trato que las fotos: subida directa con permiso temporal y lectura
+ * con enlace firmado. La ruta incluye el id de la tarea.
+ */
+function prefijoTarea(cardId: string) {
+  const carpeta = env.S3_FOLDER ? `${env.S3_FOLDER}/` : "";
+  return `${carpeta}tareas/${cardId}/`;
+}
+
+export async function firmarSubidaDeAdjunto(
+  cardId: string,
+  tipo: string,
+  tamano: number,
+) {
+  return firmarSubida(prefijoTarea(cardId), tipo, tamano, TAMANO_MAXIMO_ADJUNTO);
+}
+
+/** La ruta pertenece a esa tarea: evita registrar el archivo de otra. */
+export function claveEsDeTarea(clave: string, cardId: string) {
+  return clave.startsWith(prefijoTarea(cardId));
 }
 
 /** Enlace de lectura temporal. Devuelve null si no hay foto o falla. */

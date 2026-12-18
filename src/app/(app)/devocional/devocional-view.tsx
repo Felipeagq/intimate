@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { List, Plus, UserPlus } from "lucide-react";
+import { List, UserPlus } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -53,32 +53,33 @@ export function DevocionalView({
             ? "Cada uno escribe por separado. Las respuestas se revelan cuando ambos terminan."
             : "Método SOAP, una sección a la vez. El borrador se guarda al avanzar."
         }
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/devocional/historial"
-              className={buttonStyles({ variant: "secondary", size: "sm" })}
-            >
-              <List className="size-4" aria-hidden />
-              Ver todos
-            </Link>
-            <Link
-              href="/devocional/nuevo"
-              className={buttonStyles({ variant: "ghost", size: "sm" })}
-            >
-              <Plus className="size-4" aria-hidden />
-              Nuevo
-            </Link>
-          </div>
-        }
       />
 
-      <SelectorTipo
-        valor={modo}
-        onCambiar={setModo}
-        orden={["pareja", "personal"]}
-        estados={estados}
-      />
+      {/* El selector y el acceso al historial comparten la fila: así el
+          historial no cuesta una línea más. "Nuevo" se quitó de aquí porque
+          esta misma pantalla ya abre el formulario del pasaje de hoy; para
+          otro devocional personal está "Hacer otro" y el historial. */}
+      <div className="mb-4 flex items-center gap-2">
+        <SelectorTipo
+          className="min-w-0 flex-1"
+          valor={modo}
+          onCambiar={setModo}
+          orden={["pareja", "personal"]}
+          estados={estados}
+        />
+        <Link
+          href="/devocional/historial"
+          aria-label="Ver todos los devocionales"
+          className={buttonStyles({
+            variant: "secondary",
+            size: "sm",
+            className: "min-w-11 shrink-0 px-3 sm:px-4",
+          })}
+        >
+          <List className="size-4" aria-hidden />
+          <span className="hidden sm:inline">Historial</span>
+        </Link>
+      </div>
 
       {modo === "pareja" ? (
         !tienePareja ? (

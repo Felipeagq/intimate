@@ -5,6 +5,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { CerrarSesionAdmin } from "@/components/cerrar-sesion-admin";
 import { requerirAdmin } from "@/server/admin-session";
+import { mfaAdminObligatorio } from "@/server/env";
 import { contarPendientes } from "@/server/modules/soporte";
 
 const tonoRol = { admin: "honey", soporte: "info", lectura: "neutral" } as const;
@@ -52,6 +53,15 @@ export default async function PanelLayout({
 
       <div className="min-w-0 flex-1 pb-6 md:py-6">
         <AdminMenuMovil rol={sesion.rol} email={sesion.email} nuevos={nuevos} />
+        {!mfaAdminObligatorio && (
+          <p
+            role="status"
+            className="mb-4 rounded-2xl bg-amber-600/12 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
+          >
+            El segundo factor está desactivado (ADMIN_MFA_OBLIGATORIO=false):
+            ahora basta la contraseña para entrar al panel.
+          </p>
+        )}
         <main>{children}</main>
       </div>
     </div>
