@@ -85,6 +85,13 @@
       "when": 1797616564242,
       "tag": "0011_brown_the_leader",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797618230717,
+      "tag": "0012_famous_yellowjacket",
+      "breakpoints": true
     }
   ]
 }

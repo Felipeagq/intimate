@@ -1,4 +1,5 @@
 import {
+  date,
   index,
   integer,
   pgTable,
@@ -26,6 +27,12 @@ export const taskCards = pgTable(
     columna: text("columna").notNull().default("por_hacer"),
     // Orden dentro de la columna. Puede tener huecos: solo importa el orden.
     posicion: integer("posicion").notNull().default(0),
+    // baja | media | alta | urgente. Ver `PRIORIDADES` en lib/tablero.
+    prioridad: text("prioridad").notNull().default("media"),
+    // Día sin hora ("AAAA-MM-DD"): no se corre un día según la zona.
+    fechaLimite: date("fecha_limite"),
+    // Enlace al diseño (Figma u otro). Solo http o https.
+    enlaceDiseno: text("enlace_diseno"),
     // Si la cuenta del equipo se elimina, la tarea queda sin asignar.
     asignadoA: text("asignado_a").references(() => adminUser.id, {
       onDelete: "set null",

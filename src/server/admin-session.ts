@@ -9,6 +9,8 @@ export type SesionAdmin = {
   nombre: string;
   rol: Rol;
   dobleFactorActivo: boolean;
+  /** Id de esta sesión, para conservarla al cambiar la propia contraseña. */
+  sesionId: string;
 };
 
 export async function obtenerSesionAdmin(): Promise<SesionAdmin | null> {
@@ -30,6 +32,7 @@ export async function obtenerSesionAdmin(): Promise<SesionAdmin | null> {
     nombre: u.name,
     rol,
     dobleFactorActivo: Boolean(u.twoFactorEnabled),
+    sesionId: sesion.session.id,
   };
 }
 

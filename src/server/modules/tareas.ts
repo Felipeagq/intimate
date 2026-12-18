@@ -7,13 +7,22 @@ import {
   taskCards,
   taskComments,
 } from "../db/schema-tareas";
-import { borrarFoto, urlsDeFotos } from "./almacenamiento";
+import { borrarFoto, urlDeDescarga, urlsDeFotos } from "./almacenamiento";
 import {
   COLUMNAS_IDS,
+  PRIORIDADES_IDS,
   colocar,
   type ColumnaId,
   esColumna,
+  esPrioridad,
+  type PrioridadId,
 } from "@/lib/tablero";
+import {
+  MAX_ARCHIVO,
+  MAX_IMAGEN,
+  esTipoArchivo,
+  esTipoImagen,
+} from "@/lib/archivos";
 
 /**
  * Tablero de tareas del equipo del panel.
@@ -30,8 +39,8 @@ export const LARGO = {
   nombreArchivo: 200,
 } as const;
 
-/** Tope por tarea: un tablero con decenas de capturas por tarjeta no se lee. */
-export const MAX_ADJUNTOS = 10;
+/** Tope por tarea entre imágenes y archivos, para que una tarjeta se lea. */
+export const MAX_ADJUNTOS = 20;
 
 function validar<T>(esquema: z.ZodType<T>, valor: unknown): T {
   const r = esquema.safeParse(valor);
@@ -53,6 +62,9 @@ export type Tarjeta = {
   id: string;
   titulo: string;
   columna: ColumnaId;
+  prioridad: PrioridadId;
+  /** "AAAA-MM-DD" o null. */
+  fechaLimite: string | null;
   asignado: { id: string; nombre: string } | null;
   comentarios: number;
   adjuntos: number;
@@ -70,6 +82,8 @@ export async function tableroDeTareas(): Promise<Tablero> {
       id: taskCards.id,
       titulo: taskCards.titulo,
       columna: taskCards.columna,
+      prioridad: taskCards.prioridad,
+      fechaLimite: taskCards.fechaLimite,
       asignadoId: taskCards.asignadoA,
       asignadoNombre: adminUser.name,
       asignadoEmail: adminUser.email,
@@ -92,6 +106,8 @@ export async function tableroDeTareas(): Promise<Tablero> {
       id: f.id,
       titulo: f.titulo,
       columna,
+      prioridad: esPrioridad(f.prioridad) ? f.prioridad : "media",
+      fechaLimite: f.fechaLimite,
       asignado: f.asignadoId
         ? {
             id: f.asignadoId,
@@ -125,6 +141,9 @@ export type DetalleTarea = {
   titulo: string;
   descripcion: string;
   columna: ColumnaId;
+  prioridad: PrioridadId;
+  fechaLimite: string | null;
+  enlaceDiseno: string | null;
   asignadoA: string | null;
   creadoPor: string;
   creada: Date;
@@ -139,6 +158,9 @@ export type DetalleTarea = {
   adjuntos: {
     id: string;
     nombre: string;
+    tipo: string;
+    tamano: number;
+    /** Imagen: enlace para verla. Documento: enlace que fuerza la descarga. */
     url: string | null;
     subidoPor: string;
     creado: Date;
@@ -172,13 +194,23 @@ export async function obtenerTarea(id: string): Promise<DetalleTarea | null> {
       .orderBy(asc(taskAttachments.createdAt)),
   ]);
 
-  const urls = await urlsDeFotos(adjuntos.map((a) => a.clave));
+  // Las imágenes se ven en línea; los documentos solo se descargan.
+  const urls = await Promise.all(
+    adjuntos.map((a) =>
+      esTipoImagen(a.tipo)
+        ? urlsDeFotos([a.clave]).then(([u]) => u)
+        : urlDeDescarga(a.clave, a.nombre),
+    ),
+  );
 
   return {
     id: tarjeta.id,
     titulo: tarjeta.titulo,
     descripcion: tarjeta.descripcion,
     columna: esColumna(tarjeta.columna) ? tarjeta.columna : COLUMNAS_IDS[0],
+    prioridad: esPrioridad(tarjeta.prioridad) ? tarjeta.prioridad : "media",
+    fechaLimite: tarjeta.fechaLimite,
+    enlaceDiseno: tarjeta.enlaceDiseno,
     asignadoA: tarjeta.asignadoA,
     creadoPor: tarjeta.creadoPor,
     creada: tarjeta.createdAt,
@@ -193,6 +225,8 @@ export async function obtenerTarea(id: string): Promise<DetalleTarea | null> {
     adjuntos: adjuntos.map((a, i) => ({
       id: a.id,
       nombre: a.nombre,
+      tipo: a.tipo,
+      tamano: a.tamano,
       url: urls[i],
       subidoPor: a.subidoPor,
       creado: a.createdAt,
@@ -243,6 +277,29 @@ export async function crearTarea(
   return fila.id;
 }
 
+const esquemaFecha = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Esa fecha no es válida.")
+  // 2026-02-31 cumple el formato pero no existe: JavaScript la corre a marzo.
+  .refine(
+    (v) => new Date(`${v}T00:00:00Z`).toISOString().startsWith(v),
+    "Esa fecha no existe.",
+  );
+
+// Solo http o https: un enlace `javascript:` no debe poder guardarse.
+const esquemaEnlace = z
+  .string()
+  .trim()
+  .max(500, "El enlace admite hasta 500 caracteres.")
+  .refine((v) => {
+    try {
+      const u = new URL(v);
+      return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "El enlace debe empezar por http:// o https://");
+
 const esquemaEdicion = z.object({
   titulo: esquemaTitulo,
   descripcion: z
@@ -250,11 +307,21 @@ const esquemaEdicion = z.object({
     .trim()
     .max(LARGO.descripcion, `La descripción admite hasta ${LARGO.descripcion} caracteres.`),
   asignadoA: z.string().min(1).nullable(),
+  prioridad: z.enum(PRIORIDADES_IDS, "Elige una prioridad válida."),
+  fechaLimite: esquemaFecha.nullable(),
+  enlaceDiseno: esquemaEnlace.nullable(),
 });
 
 export async function actualizarTarea(
   id: string,
-  entrada: { titulo: string; descripcion: string; asignadoA: string | null },
+  entrada: {
+    titulo: string;
+    descripcion: string;
+    asignadoA: string | null;
+    prioridad: string;
+    fechaLimite: string | null;
+    enlaceDiseno: string | null;
+  },
 ) {
   const tareaId = validar(idTarea, id);
   const datos = validar(esquemaEdicion, entrada);
@@ -266,6 +333,9 @@ export async function actualizarTarea(
       titulo: datos.titulo,
       descripcion: datos.descripcion,
       asignadoA,
+      prioridad: datos.prioridad,
+      fechaLimite: datos.fechaLimite,
+      enlaceDiseno: datos.enlaceDiseno,
       updatedAt: new Date(),
     })
     .where(eq(taskCards.id, tareaId))
@@ -404,7 +474,7 @@ export async function comprobarCupoDeAdjuntos(id: string) {
     .where(eq(taskAttachments.cardId, tareaId));
 
   if (n >= MAX_ADJUNTOS) {
-    throw new Error(`Una tarea admite hasta ${MAX_ADJUNTOS} imágenes.`);
+    throw new Error(`Una tarea admite hasta ${MAX_ADJUNTOS} archivos entre imágenes y documentos.`);
   }
 }
 
@@ -423,6 +493,15 @@ export async function registrarAdjunto(
     }),
     archivo,
   );
+
+  // El navegador ya filtró, pero lo que llega aquí no es de fiar.
+  const esImagen = esTipoImagen(datos.tipo);
+  if (!esImagen && !esTipoArchivo(datos.tipo)) {
+    throw new Error("Ese tipo de archivo no se admite.");
+  }
+  if (datos.tamano > (esImagen ? MAX_IMAGEN : MAX_ARCHIVO)) {
+    throw new Error("El archivo supera el tamaño permitido.");
+  }
   await comprobarCupoDeAdjuntos(tareaId);
 
   const [fila] = await db

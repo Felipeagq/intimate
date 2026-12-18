@@ -106,6 +106,81 @@ export async function crearInvitacionEquipo(email: string, rol: Rol) {
   );
 }
 
+const esquemaCuenta = z.object({
+  email: z.string().trim().toLowerCase().email("Escribe un correo válido."),
+  nombre: z.string().trim().max(80, "El nombre admite hasta 80 caracteres.").optional(),
+  rol: z.enum(ROLES),
+  contrasena: z
+    .string()
+    .min(12, "La contraseña debe tener al menos 12 caracteres.")
+    .max(128, "La contraseña admite hasta 128 caracteres."),
+});
+
+/**
+ * Crea la cuenta de alguien del equipo con una contraseña, sin invitación.
+ * Solo admin. En auditoría consta quién la creó y para qué correo; la
+ * contraseña no se registra en ningún lado.
+ */
+export async function crearCuentaEquipo(
+  email: string,
+  nombre: string,
+  rol: Rol,
+  contrasena: string,
+) {
+  return ejecutarConAuditoria(
+    ["admin"],
+    "equipo.crear_cuenta",
+    null,
+    async () => {
+      // safeParse, no parse: un ZodError llegaría al navegador como un JSON.
+      const r = esquemaCuenta.safeParse({ email, nombre: nombre || undefined, rol, contrasena });
+      if (!r.success) {
+        throw new Error(r.error.issues[0]?.message ?? "Datos inválidos.");
+      }
+      const { email: correo } = await equipoModulo.crearCuentaEquipo(r.data);
+      return { email: correo };
+    },
+    ["/admin/configuracion"],
+  );
+}
+
+const esquemaContrasena = z.object({
+  usuarioId: z.string().min(1, "Esa cuenta no existe."),
+  contrasena: z
+    .string()
+    .min(12, "La contraseña debe tener al menos 12 caracteres.")
+    .max(128, "La contraseña admite hasta 128 caracteres."),
+});
+
+/**
+ * Cambia la contraseña de una cuenta del equipo, la propia o la de otra
+ * persona. Solo admin. Cierra las sesiones abiertas de esa cuenta. En
+ * auditoría consta quién la cambió y a quién; la contraseña no se registra.
+ */
+export async function cambiarContrasenaEquipo(
+  usuarioId: string,
+  contrasena: string,
+) {
+  return ejecutarConAuditoria(
+    ["admin"],
+    "equipo.cambiar_contrasena",
+    usuarioId,
+    async (sesion) => {
+      const r = esquemaContrasena.safeParse({ usuarioId, contrasena });
+      if (!r.success) {
+        throw new Error(r.error.issues[0]?.message ?? "Datos inválidos.");
+      }
+      const { email } = await equipoModulo.cambiarContrasenaEquipo(
+        r.data.usuarioId,
+        r.data.contrasena,
+        { usuarioId: sesion.usuarioId, sesionId: sesion.sesionId },
+      );
+      return { email };
+    },
+    ["/admin/configuracion"],
+  );
+}
+
 export async function revocarInvitacionEquipo(inviteId: string) {
   return ejecutarConAuditoria(
     ["admin"],

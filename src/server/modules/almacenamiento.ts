@@ -7,6 +7,11 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { almacenamientoHabilitado, env } from "../env";
+import {
+  MAX_ARCHIVO,
+  TIPOS_ARCHIVO,
+  esTipoArchivo,
+} from "@/lib/archivos";
 
 /**
  * Fotos de perfil en S3.
@@ -95,8 +100,10 @@ async function firmarSubida(
   }
 
   const extension = tipo === "image/png" ? "png" : tipo === "image/webp" ? "webp" : "jpg";
-  const clave = `${prefijo}${randomUUID()}.${extension}`;
+  return firmarPut(`${prefijo}${randomUUID()}.${extension}`, tipo, tamano);
+}
 
+async function firmarPut(clave: string, tipo: string, tamano: number) {
   const url = await getSignedUrl(
     s3(),
     new PutObjectCommand({
@@ -126,7 +133,58 @@ export async function firmarSubidaDeAdjunto(
   tipo: string,
   tamano: number,
 ) {
-  return firmarSubida(prefijoTarea(cardId), tipo, tamano, TAMANO_MAXIMO_ADJUNTO);
+  // Imágenes: JPG, PNG o WebP, ya reducidas por el navegador.
+  if (esTipoPermitido(tipo)) {
+    return firmarSubida(prefijoTarea(cardId), tipo, tamano, TAMANO_MAXIMO_ADJUNTO);
+  }
+
+  // Documentos: solo de la lista corta de `lib/archivos`.
+  if (!esTipoArchivo(tipo)) {
+    throw new Error(
+      "Ese tipo de archivo no se admite. Prueba con PDF, Word, Excel, PowerPoint, CSV, texto o ZIP.",
+    );
+  }
+  if (tamano <= 0 || tamano > MAX_ARCHIVO) {
+    throw new Error(
+      `El archivo supera el máximo de ${Math.round(MAX_ARCHIVO / (1024 * 1024))} MB.`,
+    );
+  }
+
+  const extension = TIPOS_ARCHIVO[tipo as keyof typeof TIPOS_ARCHIVO];
+  return firmarPut(`${prefijoTarea(cardId)}${randomUUID()}.${extension}`, tipo, tamano);
+}
+
+/**
+ * Enlace de descarga temporal para un documento adjunto. Se fuerza la
+ * descarga (`attachment`) en lugar de abrirlo en el navegador: así un archivo
+ * subido nunca se interpreta como una página del dominio del bucket.
+ */
+export async function urlDeDescarga(
+  clave: string,
+  nombre: string,
+): Promise<string | null> {
+  if (!almacenamientoHabilitado) return null;
+
+  // Nombre solo con ASCII para el parámetro clásico; el real va en filename*.
+  const ascii = nombre.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const codificado = encodeURIComponent(nombre).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
+  try {
+    return await getSignedUrl(
+      s3(),
+      new GetObjectCommand({
+        Bucket: env.S3_BUCKET!,
+        Key: clave,
+        ResponseContentDisposition: `attachment; filename="${ascii}"; filename*=UTF-8''${codificado}`,
+      }),
+      { expiresIn: VIGENCIA_LECTURA },
+    );
+  } catch {
+    return null;
+  }
 }
 
 /** La ruta pertenece a esa tarea: evita registrar el archivo de otra. */
