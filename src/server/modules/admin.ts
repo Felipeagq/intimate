@@ -1,144 +1,63 @@
-import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/client";
 import { user, session } from "../db/schema";
 import { adminUser } from "../db/schema-admin";
+import { couples, prayerLogs } from "../db/schema-app";
+import { sumarDias } from "./fecha";
 import {
-  couples,
-  coupleInvites,
-  devotionals,
-  prayerLogs,
-  promises,
-  coupleAgreements,
-  affirmations,
-  checkinResponses,
-} from "../db/schema-app";
-import { fechaLocal, sumarDias, calcularRacha } from "./fecha";
+  actividadDePareja,
+  diasConjuntos,
+  escaparLike,
+  hoyDelPanel,
+  resumirRacha,
+  type Actividad,
+} from "./estadisticas";
 
 /**
- * Consultas del panel.
+ * Consultas de cuentas y parejas del panel.
  *
  * Todo lo que sale de aquí es agregado o de cuenta: correo, estado y fechas.
  * Ninguna función devuelve contenido escrito por un usuario, y es
  * deliberado — el panel no puede mostrar lo que no recibe.
+ *
+ * Las estadísticas del dashboard están en `estadisticas.ts`.
  */
 
-export type Metrica = { valor: number; delta: number | null };
+export type Paginado<T> = {
+  filas: T[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+};
 
-function delta(actual: number, anterior: number): number | null {
-  if (anterior === 0) return null;
-  return Math.round(((actual - anterior) / anterior) * 1000) / 10;
+/**
+ * `user.id` dentro de una subconsulta. Drizzle quita el prefijo de tabla en las
+ * consultas de una sola tabla, y un `"id"` suelto sería ambiguo con el `id` de
+ * `session` o `couples`: la consulta fallaría, o peor, compararía otra columna.
+ */
+const ID_USUARIO = sql.raw('"user"."id"');
+
+function paginaValida(pagina: number | undefined): number {
+  return Number.isInteger(pagina) && (pagina as number) > 0 ? (pagina as number) : 1;
 }
 
-export async function obtenerMetricas() {
-  const hoy = fechaLocal("UTC");
-  const hace7 = sumarDias(hoy, -7);
-  const hace14 = sumarDias(hoy, -14);
-  const hace30 = new Date(Date.now() - 30 * 86_400_000);
+// ---------------------------------------------------------------- Usuarios
 
-  const [usuarios] = await db
-    .select({
-      total: sql<number>`count(*)::int`,
-      ultimos30: sql<number>`count(*) filter (where ${user.createdAt} >= ${hace30})::int`,
-    })
-    .from(user);
+export const ESTADOS_CUENTA = ["activa", "suspendida", "eliminación pendiente"] as const;
+export type EstadoCuenta = (typeof ESTADOS_CUENTA)[number];
 
-  const [parejas] = await db
-    .select({
-      activas: sql<number>`count(*) filter (where ${couples.estado} = 'activa')::int`,
-      archivadas: sql<number>`count(*) filter (where ${couples.estado} = 'archivada')::int`,
-    })
-    .from(couples);
+export const ORDEN_USUARIOS = ["creada", "acceso", "correo"] as const;
+export type OrdenUsuarios = (typeof ORDEN_USUARIOS)[number];
 
-  // Parejas activas esta semana: ambos miembros oraron en los últimos 7 días.
-  const [parejasActivas] = await db.execute<{ n: number }>(sql`
-    select count(*)::int as n from ${couples} c
-    where c.estado = 'activa'
-      and exists (select 1 from ${prayerLogs} p
-                  where p.user_id = c.miembro_a and p.fecha_local >= ${hace7})
-      and exists (select 1 from ${prayerLogs} p
-                  where p.user_id = c.miembro_b and p.fecha_local >= ${hace7})
-  `).then((r) => r.rows);
-
-  const [parejasActivasPrevia] = await db.execute<{ n: number }>(sql`
-    select count(*)::int as n from ${couples} c
-    where c.estado = 'activa'
-      and exists (select 1 from ${prayerLogs} p
-                  where p.user_id = c.miembro_a
-                    and p.fecha_local >= ${hace14} and p.fecha_local < ${hace7})
-      and exists (select 1 from ${prayerLogs} p
-                  where p.user_id = c.miembro_b
-                    and p.fecha_local >= ${hace14} and p.fecha_local < ${hace7})
-  `).then((r) => r.rows);
-
-  // Solo de pareja: es la métrica norte. Mezclar con los personales
-  // sobreestimaba el ritual compartido que el producto quiere medir.
-  const [devocionales] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${devotionals.fechaLocal} >= ${hace7})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${devotionals.fechaLocal} >= ${hace14} and ${devotionals.fechaLocal} < ${hace7})::int`,
-    })
-    .from(devotionals)
-    .where(eq(devotionals.scope, "pareja"));
-
-  const [invitaciones] = await db
-    .select({
-      enviadas: sql<number>`count(*)::int`,
-      aceptadas: sql<number>`count(*) filter (where ${coupleInvites.usadaEn} is not null)::int`,
-    })
-    .from(coupleInvites);
-
-  const aceptacion =
-    invitaciones.enviadas > 0
-      ? Math.round((invitaciones.aceptadas / invitaciones.enviadas) * 100)
-      : 0;
-
-  return {
-    parejasActivas: {
-      valor: parejasActivas?.n ?? 0,
-      delta: delta(parejasActivas?.n ?? 0, parejasActivasPrevia?.n ?? 0),
-    } satisfies Metrica,
-    usuarios: { valor: usuarios?.total ?? 0, delta: null } satisfies Metrica,
-    parejasVinculadas: {
-      valor: parejas?.activas ?? 0,
-      delta: null,
-    } satisfies Metrica,
-    devocionalesSemana: {
-      valor: devocionales?.semana ?? 0,
-      delta: delta(devocionales?.semana ?? 0, devocionales?.semanaPrevia ?? 0),
-    } satisfies Metrica,
-    aceptacionInvitacion: { valor: aceptacion, delta: null } satisfies Metrica,
-    parejasArchivadas: {
-      valor: parejas?.archivadas ?? 0,
-      delta: null,
-    } satisfies Metrica,
-  };
-}
-
-/** Parejas activas por semana, últimas 12 semanas. */
-export async function serieParejasActivas() {
-  const hoy = fechaLocal("UTC");
-  const serie: { semana: string; valor: number }[] = [];
-
-  for (let i = 11; i >= 0; i--) {
-    const fin = sumarDias(hoy, -7 * i);
-    const inicio = sumarDias(fin, -7);
-
-    const { rows } = await db.execute<{ n: number }>(sql`
-      select count(*)::int as n from ${couples} c
-      where c.estado = 'activa'
-        and exists (select 1 from ${prayerLogs} p
-                    where p.user_id = c.miembro_a
-                      and p.fecha_local >= ${inicio} and p.fecha_local < ${fin})
-        and exists (select 1 from ${prayerLogs} p
-                    where p.user_id = c.miembro_b
-                      and p.fecha_local >= ${inicio} and p.fecha_local < ${fin})
-    `);
-
-    serie.push({ semana: inicio, valor: rows[0]?.n ?? 0 });
-  }
-
-  return serie;
-}
+export type FiltroUsuarios = {
+  q?: string;
+  estado?: EstadoCuenta;
+  pareja?: "con" | "sin";
+  orden?: OrdenUsuarios;
+  dir?: "asc" | "desc";
+  pagina?: number;
+  porPagina?: number;
+};
 
 export type CuentaPanel = {
   id: string;
@@ -147,47 +66,300 @@ export type CuentaPanel = {
   creada: Date;
   ultimoAcceso: Date | null;
   pareja: "vinculada" | "archivada" | "sin vincular";
+  /** Días de los últimos 30 en que registró oración. */
+  diasActivos30: number;
 };
 
-export async function buscarCuentas(
-  busqueda?: string,
-  limite = 50,
-): Promise<CuentaPanel[]> {
-  const filas = await db
-    .select({
-      id: user.id,
-      email: user.email,
-      estado: user.estado,
-      creada: user.createdAt,
-      ultimoAcceso: sql<Date | null>`max(${session.createdAt})`,
-      conPareja: sql<number>`count(distinct ${couples.id}) filter (where ${couples.estado} = 'activa')::int`,
-      conArchivada: sql<number>`count(distinct ${couples.id}) filter (where ${couples.estado} = 'archivada')::int`,
-    })
-    .from(user)
-    .leftJoin(session, eq(session.userId, user.id))
-    .leftJoin(
-      couples,
-      sql`${couples.miembroA} = ${user.id} or ${couples.miembroB} = ${user.id}`,
-    )
-    .where(busqueda ? ilike(user.email, `%${busqueda}%`) : undefined)
-    .groupBy(user.id)
-    .orderBy(desc(user.createdAt))
-    .limit(limite);
+/**
+ * Lista paginada de cuentas, con búsqueda por correo y filtros.
+ *
+ * Las columnas derivadas (último acceso, pareja, días activos) son
+ * subconsultas por fila, no uniones: unir sesiones con parejas multiplica las
+ * filas y obligaba a contar "distintos" para corregirlo.
+ */
+export async function listarUsuarios(
+  filtro: FiltroUsuarios = {},
+): Promise<Paginado<CuentaPanel>> {
+  const porPagina = Math.min(Math.max(filtro.porPagina ?? 25, 1), 100);
+  const pagina = paginaValida(filtro.pagina);
+  const desde30 = sumarDias(hoyDelPanel(), -29);
 
-  return filas.map((f) => ({
-    id: f.id,
-    email: f.email,
-    estado: f.estado ?? "activa",
-    creada: f.creada,
-    ultimoAcceso: f.ultimoAcceso,
-    pareja:
-      f.conPareja > 0
-        ? "vinculada"
-        : f.conArchivada > 0
-          ? "archivada"
-          : "sin vincular",
-  }));
+  const ultimoAcceso = sql<Date | null>`(select max(s.created_at) from ${session} s where s.user_id = ${ID_USUARIO})`;
+  const vinculada = sql`exists (select 1 from ${couples} c where c.estado = 'activa' and (c.miembro_a = ${ID_USUARIO} or c.miembro_b = ${ID_USUARIO}))`;
+  const archivada = sql`exists (select 1 from ${couples} c where c.estado = 'archivada' and (c.miembro_a = ${ID_USUARIO} or c.miembro_b = ${ID_USUARIO}))`;
+  const diasActivos30 = sql<number>`(select count(*)::int from ${prayerLogs} p where p.user_id = ${ID_USUARIO} and p.fecha_local >= ${desde30})`;
+
+  const q = filtro.q?.trim();
+  const condiciones: (SQL | undefined)[] = [
+    q ? ilike(user.email, `%${escaparLike(q)}%`) : undefined,
+    filtro.estado
+      ? sql`coalesce(${user.estado}, 'activa') = ${filtro.estado}`
+      : undefined,
+    filtro.pareja === "con" ? vinculada : undefined,
+    filtro.pareja === "sin" ? sql`not ${vinculada}` : undefined,
+  ];
+  const donde = and(...condiciones);
+
+  const sentido = filtro.dir === "asc" ? sql`asc` : sql`desc`;
+  const orden =
+    filtro.orden === "correo"
+      ? [sql`${user.email} ${sentido}`]
+      : filtro.orden === "acceso"
+        ? [sql`${ultimoAcceso} ${sentido} nulls last`, sql`${user.createdAt} desc`]
+        : [sql`${user.createdAt} ${sentido}`];
+
+  const [filas, [conteo]] = await Promise.all([
+    db
+      .select({
+        id: user.id,
+        email: user.email,
+        estado: user.estado,
+        creada: user.createdAt,
+        ultimoAcceso,
+        vinculada,
+        archivada,
+        diasActivos30,
+      })
+      .from(user)
+      .where(donde)
+      .orderBy(...orden, user.id)
+      .limit(porPagina)
+      .offset((pagina - 1) * porPagina),
+    db.select({ n: sql<number>`count(*)::int` }).from(user).where(donde),
+  ]);
+
+  return {
+    total: conteo?.n ?? 0,
+    pagina,
+    porPagina,
+    filas: filas.map((f) => ({
+      id: f.id,
+      email: f.email,
+      estado: f.estado ?? "activa",
+      creada: f.creada,
+      // El resultado de una subconsulta llega sin tipar: puede venir como texto.
+      ultimoAcceso: f.ultimoAcceso ? new Date(f.ultimoAcceso) : null,
+      pareja: f.vinculada ? "vinculada" : f.archivada ? "archivada" : "sin vincular",
+      diasActivos30: f.diasActivos30,
+    })),
+  };
 }
+
+/** Cuántas cuentas hay en cada estado y cuántas con pareja, para los filtros. */
+export async function resumenDeUsuarios() {
+  const [fila] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      activas: sql<number>`count(*) filter (where coalesce(${user.estado}, 'activa') = 'activa')::int`,
+      suspendidas: sql<number>`count(*) filter (where ${user.estado} = 'suspendida')::int`,
+      porEliminar: sql<number>`count(*) filter (where ${user.estado} = 'eliminación pendiente')::int`,
+      conPareja: sql<number>`count(*) filter (where exists (select 1 from ${couples} c where c.estado = 'activa' and (c.miembro_a = ${ID_USUARIO} or c.miembro_b = ${ID_USUARIO})))::int`,
+    })
+    .from(user);
+
+  return {
+    total: fila?.total ?? 0,
+    activas: fila?.activas ?? 0,
+    suspendidas: fila?.suspendidas ?? 0,
+    porEliminar: fila?.porEliminar ?? 0,
+    conPareja: fila?.conPareja ?? 0,
+    sinPareja: (fila?.total ?? 0) - (fila?.conPareja ?? 0),
+  };
+}
+
+// ----------------------------------------------------------------- Parejas
+
+export const ORDEN_PAREJAS = ["vinculada", "ultimo", "dias"] as const;
+export type OrdenParejas = (typeof ORDEN_PAREJAS)[number];
+
+export type FiltroParejas = {
+  q?: string;
+  estado?: "activa" | "archivada";
+  actividad?: Actividad;
+  orden?: OrdenParejas;
+  dir?: "asc" | "desc";
+  pagina?: number;
+  porPagina?: number;
+};
+
+export type ParejaPanel = {
+  id: string;
+  estado: "activa" | "archivada";
+  vinculadaEn: Date;
+  archivadaEn: Date | null;
+  /**
+   * Cada integrante: su id, su correo y la clave de su foto en el bucket (no
+   * una URL). La página firma los enlaces; esta capa nunca los entrega.
+   */
+  a: { id: string; email: string; foto: string | null };
+  b: { id: string; email: string; foto: string | null };
+  /** Racha actual: días seguidos en que los dos registraron oración. */
+  racha: number;
+  /** Último día en que coincidieron ("2026-11-20"), o null si nunca. */
+  ultimoDia: string | null;
+  diasJuntos: number;
+  /** Veces que estas dos personas estuvieron vinculadas antes de la actual. */
+  vinculacionesPrevias: number;
+  /** Solo las parejas activas tienen estado de actividad. */
+  actividad: Actividad | null;
+};
+
+type FilaPareja = {
+  id: string;
+  estado: string;
+  vinculada_en: Date | string;
+  archivada_en: Date | string | null;
+  a_id: string;
+  a_email: string;
+  a_foto: string | null;
+  b_id: string;
+  b_email: string;
+  b_foto: string | null;
+  previas: number;
+  total: number;
+};
+
+/**
+ * Cuántas parejas hay por estado, para los filtros de la lista. Cuenta parejas
+ * de personas, igual que la lista: dos personas que se desvincularon y se
+ * volvieron a vincular son una sola pareja, la activa.
+ */
+export async function resumenDeParejas() {
+  const { rows } = await db.execute<{ activas: number; archivadas: number }>(sql`
+    select count(*) filter (where vigente)::int as activas,
+           count(*) filter (where not vigente)::int as archivadas
+    from (
+      select bool_or(estado = 'activa') as vigente
+      from ${couples}
+      group by least(miembro_a, miembro_b), greatest(miembro_a, miembro_b)
+    ) pares
+  `);
+  const activas = rows[0]?.activas ?? 0;
+  const archivadas = rows[0]?.archivadas ?? 0;
+  return { activas, archivadas, total: activas + archivadas };
+}
+
+/**
+ * Lista paginada de parejas: una por cada par de personas.
+ *
+ * El filtro y el orden por actividad salen de SQL (último día en que los dos
+ * coincidieron); la racha, que tiene su día de gracia, se calcula después solo
+ * para las filas de la página. Por eso no se puede ordenar por racha.
+ */
+export async function listarParejas(
+  filtro: FiltroParejas = {},
+): Promise<Paginado<ParejaPanel>> {
+  const porPagina = Math.min(Math.max(filtro.porPagina ?? 25, 1), 100);
+  const hoy = hoyDelPanel();
+  let pagina = paginaValida(filtro.pagina);
+
+  const consultar = async (n: number) => {
+    const q = filtro.q?.trim();
+    const patron = q ? `%${escaparLike(q)}%` : null;
+
+    const condiciones: SQL[] = [];
+    if (patron) {
+      condiciones.push(sql`(ua.email ilike ${patron} or ub.email ilike ${patron})`);
+    }
+    if (filtro.estado) condiciones.push(sql`c.estado = ${filtro.estado}`);
+    if (filtro.actividad === "al_dia") {
+      condiciones.push(sql`c.estado = 'activa' and j.ultimo >= ${sumarDias(hoy, -1)}::date`);
+    } else if (filtro.actividad === "en_riesgo") {
+      condiciones.push(
+        sql`c.estado = 'activa' and j.ultimo < ${sumarDias(hoy, -1)}::date and j.ultimo >= ${sumarDias(hoy, -6)}::date`,
+      );
+    } else if (filtro.actividad === "inactiva") {
+      condiciones.push(
+        sql`c.estado = 'activa' and (j.ultimo is null or j.ultimo < ${sumarDias(hoy, -6)}::date)`,
+      );
+    }
+    const donde = condiciones.length
+      ? sql`where ${sql.join(condiciones, sql` and `)}`
+      : sql``;
+
+    const sentido = filtro.dir === "asc" ? sql`asc` : sql`desc`;
+    const orden =
+      filtro.orden === "ultimo"
+        ? sql`j.ultimo ${sentido} nulls last, c.vinculada_en desc`
+        : filtro.orden === "dias"
+          ? sql`coalesce(j.dias, 0) ${sentido}, c.vinculada_en desc`
+          : sql`c.vinculada_en ${sentido}`;
+
+    const { rows } = await db.execute<FilaPareja>(sql`
+      with d as (
+        select c.id as pareja_id, p.fecha_local
+        from ${couples} c
+        join ${prayerLogs} p on p.user_id in (c.miembro_a, c.miembro_b)
+        where c.estado = 'activa' or c.archivada_en is null or p.fecha_local <= c.archivada_en::date
+        group by c.id, p.fecha_local
+        having count(distinct p.user_id) = 2
+      ), j as (
+        select pareja_id, max(fecha_local) as ultimo, count(*)::int as dias
+        from d group by pareja_id
+      ), vigentes as (
+        -- Una fila por pareja de personas. Si se desvincularon y volvieron a
+        -- vincularse, hay una fila archivada y otra activa con las mismas dos
+        -- personas: se queda la activa (o, si no hay, la más reciente) y las
+        -- demás se cuentan como vinculaciones anteriores.
+        select distinct on (least(miembro_a, miembro_b), greatest(miembro_a, miembro_b))
+               id, estado, vinculada_en, archivada_en, miembro_a, miembro_b,
+               (count(*) over (
+                  partition by least(miembro_a, miembro_b), greatest(miembro_a, miembro_b)
+                ) - 1)::int as previas
+        from ${couples}
+        order by least(miembro_a, miembro_b), greatest(miembro_a, miembro_b),
+                 (estado = 'activa') desc, vinculada_en desc
+      )
+      select c.id, c.estado, c.vinculada_en, c.archivada_en,
+             c.miembro_a as a_id, ua.email as a_email, ua.image as a_foto,
+             c.miembro_b as b_id, ub.email as b_email, ub.image as b_foto,
+             c.previas,
+             count(*) over ()::int as total
+      from vigentes c
+      join ${user} ua on ua.id = c.miembro_a
+      join ${user} ub on ub.id = c.miembro_b
+      left join j on j.pareja_id = c.id
+      ${donde}
+      order by ${orden}, c.id
+      limit ${porPagina} offset ${(n - 1) * porPagina}
+    `);
+    return rows;
+  };
+
+  let filas = await consultar(pagina);
+  // Una página que ya no existe (por ejemplo tras filtrar) vuelve a la primera.
+  if (filas.length === 0 && pagina > 1) {
+    pagina = 1;
+    filas = await consultar(1);
+  }
+
+  const dias = await diasConjuntos({ ids: filas.map((f) => f.id) });
+
+  return {
+    total: filas[0]?.total ?? 0,
+    pagina,
+    porPagina,
+    filas: filas.map((f) => {
+      const resumen = resumirRacha(dias.get(f.id), hoy);
+      const activa = f.estado === "activa";
+      return {
+        id: f.id,
+        estado: activa ? "activa" : "archivada",
+        vinculadaEn: new Date(f.vinculada_en),
+        archivadaEn: f.archivada_en ? new Date(f.archivada_en) : null,
+        a: { id: f.a_id, email: f.a_email, foto: f.a_foto },
+        b: { id: f.b_id, email: f.b_email, foto: f.b_foto },
+        racha: activa ? resumen.racha : 0,
+        ultimoDia: resumen.ultimoDia,
+        diasJuntos: resumen.diasJuntos,
+        vinculacionesPrevias: f.previas,
+        actividad: activa ? actividadDePareja(resumen.ultimoDia, hoy) : null,
+      } satisfies ParejaPanel;
+    }),
+  };
+}
+
+// ----------------------------------------------------------------- Detalle
 
 export type DetalleCuenta = {
   id: string;
@@ -297,293 +469,4 @@ export async function listarEquipo() {
     })
     .from(adminUser)
     .orderBy(adminUser.createdAt);
-}
-
-export async function usuariosActivosDesde(dias: number) {
-  const desde = sumarDias(fechaLocal("UTC"), -dias);
-  const [fila] = await db
-    .select({ n: sql<number>`count(distinct ${prayerLogs.userId})::int` })
-    .from(prayerLogs)
-    .where(gte(prayerLogs.fechaLocal, desde));
-  return fila?.n ?? 0;
-}
-
-export async function contarCuentasPorEstado() {
-  const filas = await db
-    .select({ estado: user.estado, n: sql<number>`count(*)::int` })
-    .from(user)
-    .groupBy(user.estado);
-  return filas;
-}
-
-// ---------------------------------------------------- Embudo de activación
-
-export type PasoEmbudo = { paso: string; valor: number };
-
-/**
- * Registro → invitación enviada → aceptada → primer devocional de pareja →
- * racha de pareja de más de 7 días.
- *
- * Cada paso cuenta usuarios o parejas distintas, nunca eventos sueltos: un
- * usuario que manda tres invitaciones sigue contando una sola vez en
- * "invitación enviada". Así el embudo muestra personas, no acciones.
- */
-export async function embudoActivacion(
-  /** Si la pantalla ya la calculó, se reutiliza: evita recorrer todas las
-   *  parejas dos veces en la misma carga. */
-  distribucion?: BucketRacha[],
-): Promise<PasoEmbudo[]> {
-  const [registro] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(user);
-
-  const [invitacionEnviada] = await db
-    .select({ n: sql<number>`count(distinct ${coupleInvites.creadorId})::int` })
-    .from(coupleInvites);
-
-  // Personas cuya invitación fue usada. Se cuenta por invitación y no por
-  // filas de `couples`: una pareja que se archiva y se vuelve a vincular
-  // genera dos filas, y el embudo mostraría más aceptadas que enviadas.
-  const [invitacionAceptada] = await db
-    .select({ n: sql<number>`count(distinct ${coupleInvites.creadorId})::int` })
-    .from(coupleInvites)
-    .where(sql`${coupleInvites.usadaEn} is not null`);
-
-  const [primerDevocional] = await db
-    .select({ n: sql<number>`count(distinct ${devotionals.coupleId})::int` })
-    .from(devotionals)
-    .where(eq(devotionals.scope, "pareja"));
-
-  // Racha de 7+: sale de la misma distribución que muestra su gráfico.
-  const rachas = distribucion ?? (await distribucionDeRachas());
-  const racha7Mas = rachas
-    .filter((b) => ["8-14", "15-30", "30+"].includes(b.bucket))
-    .reduce((suma, b) => suma + b.parejas, 0);
-
-  return [
-    { paso: "Se registraron", valor: registro?.n ?? 0 },
-    { paso: "Invitaron a su pareja", valor: invitacionEnviada?.n ?? 0 },
-    { paso: "La pareja aceptó", valor: invitacionAceptada?.n ?? 0 },
-    { paso: "Primer devocional juntos", valor: primerDevocional?.n ?? 0 },
-    { paso: "Racha de pareja de más de 7 días", valor: racha7Mas },
-  ];
-}
-
-// ------------------------------------------------- Distribución de rachas
-
-export type BucketRacha = {
-  bucket: "0" | "1-3" | "4-7" | "8-14" | "15-30" | "30+";
-  parejas: number;
-};
-
-const BUCKETS_RACHA: BucketRacha["bucket"][] = [
-  "0",
-  "1-3",
-  "4-7",
-  "8-14",
-  "15-30",
-  "30+",
-];
-
-function bucketDeRacha(dias: number): BucketRacha["bucket"] {
-  if (dias === 0) return "0";
-  if (dias <= 3) return "1-3";
-  if (dias <= 7) return "4-7";
-  if (dias <= 14) return "8-14";
-  if (dias <= 30) return "15-30";
-  return "30+";
-}
-
-/**
- * Cuántas parejas activas tienen cada tamaño de racha.
- *
- * No es el promedio: el documento marca como riesgo que las rachas generen
- * culpa y abandono, y un promedio esconde justo el patrón peligroso de
- * muchas parejas atascadas en "día 1, se rompe, día 1 otra vez".
- */
-export async function distribucionDeRachas(): Promise<BucketRacha[]> {
-  const activas = await db.query.couples.findMany({
-    where: eq(couples.estado, "activa"),
-  });
-
-  const conteo = new Map<BucketRacha["bucket"], number>(
-    BUCKETS_RACHA.map((b) => [b, 0]),
-  );
-
-  const hoy = fechaLocal("UTC");
-
-  for (const pareja of activas) {
-    const ambos = await db
-      .select({ fecha: prayerLogs.fechaLocal })
-      .from(prayerLogs)
-      .where(inArray(prayerLogs.userId, [pareja.miembroA, pareja.miembroB]))
-      .groupBy(prayerLogs.fechaLocal)
-      .having(sql`count(distinct ${prayerLogs.userId}) = 2`);
-
-    const racha = calcularRacha(
-      ambos.map((f) => f.fecha),
-      hoy,
-    ).actual;
-
-    const bucket = bucketDeRacha(racha);
-    conteo.set(bucket, (conteo.get(bucket) ?? 0) + 1);
-  }
-
-  return BUCKETS_RACHA.map((bucket) => ({
-    bucket,
-    parejas: conteo.get(bucket) ?? 0,
-  }));
-}
-
-// --------------------------------------------------- Retención por cohorte
-
-export type FilaCohorte = {
-  semanaInicio: string;
-  tamano: number;
-  semanas: (number | null)[]; // % activa en la semana 1, 2, 3 y 4 tras vincularse
-};
-
-/**
- * Parejas agrupadas por la semana en que se vincularon, y qué porcentaje
- * de cada grupo seguía activa (ambos oraron) una, dos, tres y cuatro
- * semanas después de vincularse. La columna de la semana 4 es la D30 del
- * documento; el resto es lo que explica cómo se llegó —o no— hasta ahí.
- *
- * Solo se muestran las semanas donde ya pasó tiempo suficiente: una pareja
- * vinculada ayer no puede tener dato de "semana 4", así que esa celda queda
- * en null en vez de en 0, que significaría otra cosa.
- */
-export async function retencionPorCohorte(semanas = 8): Promise<FilaCohorte[]> {
-  const hoy = fechaLocal("UTC");
-  const filas: FilaCohorte[] = [];
-
-  for (let i = semanas - 1; i >= 0; i--) {
-    const inicioCohorte = sumarDias(hoy, -7 * (i + 1));
-    const finCohorte = sumarDias(inicioCohorte, 7);
-
-    const cohorte = await db.query.couples.findMany({
-      where: and(
-        gte(couples.vinculadaEn, new Date(`${inicioCohorte}T00:00:00Z`)),
-        sql`${couples.vinculadaEn} < ${new Date(`${finCohorte}T00:00:00Z`)}`,
-      ),
-    });
-
-    if (cohorte.length === 0) {
-      filas.push({ semanaInicio: inicioCohorte, tamano: 0, semanas: [null, null, null, null] });
-      continue;
-    }
-
-    const porcentajes: (number | null)[] = [];
-
-    for (let semana = 1; semana <= 4; semana++) {
-      const desde = sumarDias(inicioCohorte, 7 * (semana - 1));
-      const hasta = sumarDias(desde, 7);
-
-      // Si esa ventana todavía no ha terminado, no hay dato que mostrar.
-      if (hasta > hoy) {
-        porcentajes.push(null);
-        continue;
-      }
-
-      let activas = 0;
-      for (const pareja of cohorte) {
-        const [fila] = await db
-          .select({ n: sql<number>`count(distinct ${prayerLogs.userId})::int` })
-          .from(prayerLogs)
-          .where(
-            and(
-              inArray(prayerLogs.userId, [pareja.miembroA, pareja.miembroB]),
-              gte(prayerLogs.fechaLocal, desde),
-              sql`${prayerLogs.fechaLocal} < ${hasta}`,
-            ),
-          );
-        if ((fila?.n ?? 0) === 2) activas++;
-      }
-
-      porcentajes.push(Math.round((activas / cohorte.length) * 100));
-    }
-
-    filas.push({
-      semanaInicio: inicioCohorte,
-      tamano: cohorte.length,
-      semanas: porcentajes,
-    });
-  }
-
-  return filas;
-}
-
-// ------------------------------------------------------- Desglose por módulo
-
-export type FilaModulo = { modulo: string; estaSemana: number; semanaPrevia: number };
-
-/** Cuántas veces se usó cada módulo en los últimos 7 días, contra los 7 previos. */
-export async function desgloseModulos(): Promise<FilaModulo[]> {
-  const hoy = fechaLocal("UTC");
-  const hace7 = sumarDias(hoy, -7);
-  const hace14 = sumarDias(hoy, -14);
-
-  const [devocionalPareja] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${devotionals.fechaLocal} >= ${hace7})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${devotionals.fechaLocal} >= ${hace14} and ${devotionals.fechaLocal} < ${hace7})::int`,
-    })
-    .from(devotionals)
-    .where(eq(devotionals.scope, "pareja"));
-
-  const [devocionalPersonal] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${devotionals.fechaLocal} >= ${hace7})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${devotionals.fechaLocal} >= ${hace14} and ${devotionals.fechaLocal} < ${hace7})::int`,
-    })
-    .from(devotionals)
-    .where(eq(devotionals.scope, "personal"));
-
-  const [oracion] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${prayerLogs.fechaLocal} >= ${hace7})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${prayerLogs.fechaLocal} >= ${hace14} and ${prayerLogs.fechaLocal} < ${hace7})::int`,
-    })
-    .from(prayerLogs);
-
-  const hace7ts = new Date(`${hace7}T00:00:00Z`);
-  const hace14ts = new Date(`${hace14}T00:00:00Z`);
-
-  const [promesasFila] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${promises.createdAt} >= ${hace7ts})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${promises.createdAt} >= ${hace14ts} and ${promises.createdAt} < ${hace7ts})::int`,
-    })
-    .from(promises);
-
-  const [acuerdosFila] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${coupleAgreements.createdAt} >= ${hace7ts})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${coupleAgreements.createdAt} >= ${hace14ts} and ${coupleAgreements.createdAt} < ${hace7ts})::int`,
-    })
-    .from(coupleAgreements);
-
-  const [afirmacionesFila] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${affirmations.createdAt} >= ${hace7ts})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${affirmations.createdAt} >= ${hace14ts} and ${affirmations.createdAt} < ${hace7ts})::int`,
-    })
-    .from(affirmations);
-
-  const [checkinsFila] = await db
-    .select({
-      semana: sql<number>`count(*) filter (where ${checkinResponses.createdAt} >= ${hace7ts})::int`,
-      semanaPrevia: sql<number>`count(*) filter (where ${checkinResponses.createdAt} >= ${hace14ts} and ${checkinResponses.createdAt} < ${hace7ts})::int`,
-    })
-    .from(checkinResponses);
-
-  return [
-    { modulo: "Devocional de pareja", estaSemana: devocionalPareja?.semana ?? 0, semanaPrevia: devocionalPareja?.semanaPrevia ?? 0 },
-    { modulo: "Devocional personal", estaSemana: devocionalPersonal?.semana ?? 0, semanaPrevia: devocionalPersonal?.semanaPrevia ?? 0 },
-    { modulo: "Oración", estaSemana: oracion?.semana ?? 0, semanaPrevia: oracion?.semanaPrevia ?? 0 },
-    { modulo: "Promesas guardadas", estaSemana: promesasFila?.semana ?? 0, semanaPrevia: promesasFila?.semanaPrevia ?? 0 },
-    { modulo: "Acuerdos propuestos", estaSemana: acuerdosFila?.semana ?? 0, semanaPrevia: acuerdosFila?.semanaPrevia ?? 0 },
-    { modulo: "Afirmaciones enviadas", estaSemana: afirmacionesFila?.semana ?? 0, semanaPrevia: afirmacionesFila?.semanaPrevia ?? 0 },
-    { modulo: "Check-ins respondidos", estaSemana: checkinsFila?.semana ?? 0, semanaPrevia: checkinsFila?.semanaPrevia ?? 0 },
-  ];
 }

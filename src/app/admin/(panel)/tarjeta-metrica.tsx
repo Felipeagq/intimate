@@ -17,6 +17,7 @@ export function TarjetaMetrica({
   dato,
   sufijo,
   nota,
+  comparacion = "frente al periodo anterior",
   destacada = false,
   className,
 }: {
@@ -24,6 +25,8 @@ export function TarjetaMetrica({
   dato: DatoMetrica;
   sufijo?: string;
   nota?: string;
+  /** Contra qué se compara el cambio, para quien lo oye con lector de pantalla. */
+  comparacion?: string;
   destacada?: boolean;
   className?: string;
 }) {
@@ -72,7 +75,7 @@ export function TarjetaMetrica({
               <Icono className="size-3.5" aria-hidden />
               {sube ? "+" : ""}
               {dato.delta}%
-              <span className="sr-only"> frente a la semana anterior</span>
+              <span className="sr-only"> {comparacion}</span>
             </span>
           )}
         </div>

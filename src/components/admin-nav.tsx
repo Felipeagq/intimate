@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  HeartHandshake,
   Inbox,
   LayoutDashboard,
-  LifeBuoy,
   ScrollText,
   Settings2,
   SquareKanban,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -33,9 +34,15 @@ const GRUPOS: { titulo: string | null; items: Item[] }[] = [
     ],
   },
   {
+    titulo: "Comunidad",
+    items: [
+      { href: "/admin/usuarios", label: "Usuarios", icon: Users, roles: ["admin", "soporte"] },
+      { href: "/admin/parejas", label: "Parejas", icon: HeartHandshake, roles: ["admin", "soporte"] },
+    ],
+  },
+  {
     titulo: "Atención",
     items: [
-      { href: "/admin/soporte", label: "Soporte", icon: LifeBuoy, roles: ["admin", "soporte"] },
       { href: "/admin/bandeja", label: "Bandeja", icon: Inbox, roles: ["admin", "soporte"] },
     ],
   },

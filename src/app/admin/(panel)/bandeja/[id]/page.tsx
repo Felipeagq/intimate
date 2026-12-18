@@ -92,7 +92,7 @@ export default async function MensajePage({
             <p className="text-muted border-ink-700/10 mt-5 border-t pt-4 text-xs dark:border-white/10">
               Corresponde a una cuenta.{" "}
               <Link
-                href={`/admin/soporte/${ticket.userId}`}
+                href={`/admin/usuarios/${ticket.userId}`}
                 className="text-accent cursor-pointer underline"
               >
                 Ver la cuenta

@@ -28,7 +28,7 @@ export async function cambiarEstadoCuenta(
     `cuenta.${validado === "activa" ? "reactivar" : validado === "suspendida" ? "suspender" : "eliminar"}`,
     usuarioId,
     () => adminModulo.cambiarEstadoCuenta(usuarioId, validado),
-    ["/admin/soporte", "/admin/auditoria", `/admin/soporte/${usuarioId}`],
+    ["/admin/usuarios", "/admin/parejas", "/admin/auditoria", `/admin/usuarios/${usuarioId}`],
   );
 }
 
@@ -49,6 +49,14 @@ async function registrarLectura(accion: string, objetivo: string) {
 
 export async function registrarConsulta(email: string) {
   await registrarLectura("cuenta.consultar", email);
+}
+
+/**
+ * El listado de parejas muestra la foto de perfil de cada persona: es algo que
+ * subieron ellas, así que mirarlo también deja constancia.
+ */
+export async function registrarConsultaParejas() {
+  await registrarLectura("parejas.consultar", "fotos de perfil");
 }
 
 /** Leer un mensaje de soporte también es mirar algo que la persona escribió. */
@@ -77,7 +85,7 @@ export async function forzarDesvinculacion(usuarioId: string) {
       const cuenta = await adminModulo.obtenerDetalleCuenta(usuarioId);
       return { email: `${cuenta?.email ?? usuarioId} ↔ ${pareja.parejaEmail}` };
     },
-    ["/admin/soporte", "/admin/auditoria"],
+    ["/admin/usuarios", "/admin/parejas", "/admin/auditoria"],
   );
 }
 

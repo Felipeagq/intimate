@@ -24,6 +24,7 @@ import * as promesas from "../src/server/modules/promesas";
 import * as acuerdos from "../src/server/modules/acuerdos";
 import * as checkin from "../src/server/modules/checkin";
 import * as admin from "../src/server/modules/admin";
+import * as estadisticas from "../src/server/modules/estadisticas";
 import * as auditoria from "../src/server/modules/auditoria";
 import {
   calcularRacha,
@@ -504,13 +505,20 @@ async function main() {
   comprobar("con los dos, se revela", sem.revelado === true);
 
   console.log("\n— Panel: métricas reales —");
-  const m = await admin.obtenerMetricas();
-  comprobar("cuenta la pareja activa", m.parejasActivas.valor >= 1);
-  comprobar("cuenta los devocionales de la semana", m.devocionalesSemana.valor >= 1);
-  comprobar("cuenta la invitación aceptada", m.aceptacionInvitacion.valor > 0);
+  const serie = await estadisticas.serieDiaria(60);
+  const ind = await estadisticas.indicadores(30, serie);
+  comprobar("cuenta la pareja activa", ind.parejasVinculadas >= 1);
+  comprobar("cuenta los devocionales del periodo", ind.devocionales.valor >= 1);
+  comprobar("cuenta la invitación aceptada", ind.aceptacionInvitaciones > 0);
+  comprobar("la serie diaria trae un punto por día", serie.length === 60);
+  comprobar(
+    "hoy aparece la pareja con los dos orando",
+    (serie.at(-1)?.parejasAmbos ?? 0) >= 1,
+  );
 
-  const cuentas = await admin.buscarCuentas("integracion");
-  comprobar("soporte encuentra las cuentas por correo", cuentas.length === 2);
+  const usuariosListados = await admin.listarUsuarios({ q: "integracion" });
+  const cuentas = usuariosListados.filas;
+  comprobar("el listado encuentra las cuentas por correo", cuentas.length === 2);
   comprobar(
     "y las ve como vinculadas",
     cuentas.every((c) => c.pareja === "vinculada"),
@@ -520,15 +528,27 @@ async function main() {
     !JSON.stringify(cuentas).includes("Dios me dijo"),
   );
 
+  const parejasLista = await admin.listarParejas({ q: "integracion" });
+  comprobar("el listado de parejas encuentra la pareja por el correo de un miembro", parejasLista.filas.length === 1);
+  comprobar(
+    "y calcula su racha y su actividad",
+    parejasLista.filas[0]?.racha >= 1 && parejasLista.filas[0]?.actividad === "al_dia",
+  );
+  comprobar(
+    "ni el listado de parejas devuelve contenido",
+    !JSON.stringify(parejasLista).includes("Dios me dijo"),
+  );
+
   console.log("\n— Panel: seguimiento del producto —");
-  const rachas = await admin.distribucionDeRachas();
+  const panorama = await estadisticas.panoramaDeParejas();
+  const rachas = panorama.rachas;
   comprobar("la distribución tiene los seis tramos", rachas.length === 6);
   comprobar(
     "la pareja de prueba cae en el tramo de 1 a 3 días",
     (rachas.find((b) => b.bucket === "1-3")?.parejas ?? 0) >= 1,
   );
 
-  const embudo = await admin.embudoActivacion();
+  const embudo = await estadisticas.embudoActivacion(rachas);
   comprobar("el embudo tiene cinco pasos", embudo.length === 5);
   comprobar(
     "cuenta que la invitación fue aceptada",
@@ -539,7 +559,7 @@ async function main() {
     (embudo.find((p) => p.paso === "Primer devocional juntos")?.valor ?? 0) >= 1,
   );
 
-  const modulos = await admin.desgloseModulos();
+  const modulos = await estadisticas.desgloseModulos();
   const mod = (nombre: string) =>
     modulos.find((m) => m.modulo === nombre)?.estaSemana ?? 0;
   comprobar("el desglose cubre los siete módulos", modulos.length === 7);
@@ -552,7 +572,7 @@ async function main() {
     mod("Devocional personal") === 0 || mod("Devocional personal") !== mod("Devocional de pareja"),
   );
 
-  const cohortes = await admin.retencionPorCohorte();
+  const cohortes = await estadisticas.retencionPorCohorte();
   comprobar("la tabla de cohortes tiene ocho filas", cohortes.length === 8);
   comprobar(
     "cada fila trae cuatro semanas",
