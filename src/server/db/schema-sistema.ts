@@ -1,6 +1,19 @@
 import { pgTable, text, timestamp, uuid, index } from "drizzle-orm/pg-core";
 
 /**
+ * Ajustes del panel que se cambian desde Configuración, sin redesplegar.
+ *
+ * Clave y valor en texto, a propósito: son pocos y cada ajuste tiene su
+ * función tipada en `modules/ajustes-panel.ts`. Nunca van aquí secretos: para
+ * eso están las variables de entorno. Quién cambió qué queda en auditoría.
+ */
+export const panelSettings = pgTable("panel_settings", {
+  clave: text("clave").primaryKey(),
+  valor: text("valor").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+/**
  * Registro de envíos de correo.
  *
  * Existe porque un fallo del proveedor es silencioso: `enviarEmailSinBloquear`

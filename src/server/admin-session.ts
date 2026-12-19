@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { authAdmin, type Rol, ROLES } from "./auth-admin";
-import { mfaAdminObligatorio } from "./env";
+import { authAdminActual, type Rol, ROLES } from "./auth-admin";
+import { mfaAdminObligatorio } from "./modules/ajustes-panel";
 
 export type SesionAdmin = {
   usuarioId: string;
@@ -14,7 +14,8 @@ export type SesionAdmin = {
 };
 
 export async function obtenerSesionAdmin(): Promise<SesionAdmin | null> {
-  const sesion = await authAdmin.api.getSession({ headers: await headers() });
+  const auth = await authAdminActual();
+  const sesion = await auth.api.getSession({ headers: await headers() });
   if (!sesion) return null;
 
   const u = sesion.user as typeof sesion.user & {
@@ -51,9 +52,9 @@ export async function requerirAdmin(
   const sesion = await obtenerSesionAdmin();
   if (!sesion) redirect("/admin/entrar");
 
-  // MFA obligatorio para todo el equipo: sin segundo factor no se entra
-  // (salvo que se haya apagado con ADMIN_MFA_OBLIGATORIO=false).
-  if (mfaAdminObligatorio && !sesion.dobleFactorActivo) {
+  // Si el segundo factor es obligatorio (ajuste de Configuración), sin él no
+  // se entra.
+  if (!sesion.dobleFactorActivo && (await mfaAdminObligatorio())) {
     redirect("/admin/configurar-mfa");
   }
 

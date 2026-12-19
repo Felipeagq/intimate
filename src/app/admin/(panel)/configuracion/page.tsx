@@ -1,12 +1,13 @@
-import { Users, Flag, BookOpen } from "lucide-react";
+import { Users, Flag, BookOpen, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { requerirAdmin } from "@/server/admin-session";
-import { mfaAdminObligatorio } from "@/server/env";
+import { mfaAdminObligatorio } from "@/server/modules/ajustes-panel";
 import { listarEquipo } from "@/server/modules/admin";
 import { listarInvitacionesPendientes } from "@/server/modules/equipo";
 import { PanelEquipo } from "./panel-equipo";
+import { SegundoFactor } from "./segundo-factor";
 import {
   PREGUNTAS_CHECKIN,
   TEMAS_PLAN,
@@ -18,9 +19,10 @@ export const metadata = { title: "Configuración" };
 export default async function ConfiguracionPage() {
   const sesion = await requerirAdmin(["admin"]);
 
-  const [equipo, invitaciones] = await Promise.all([
+  const [equipo, invitaciones, mfaObligatorio] = await Promise.all([
     listarEquipo(),
     listarInvitacionesPendientes(),
+    mfaAdminObligatorio(),
   ]);
 
   return (
@@ -59,12 +61,24 @@ export default async function ConfiguracionPage() {
           />
 
           <p className="text-muted mt-4 text-xs leading-relaxed">
-            {mfaAdminObligatorio &&
-              "El segundo factor es obligatorio para todo el equipo. "}
             La sesión del panel dura 8 horas y no sirve en la app, ni la de la
             app aquí. El registro público está desactivado: solo entran las
             cuentas que crea un admin, por invitación o con una contraseña.
           </p>
+        </Card>
+
+        <Card flat className="p-6">
+          <div className="flex items-center gap-2">
+            <Lock className="text-accent size-5" aria-hidden />
+            <h2 className="text-xl">Seguridad</h2>
+          </div>
+          <div className="mt-4">
+            <SegundoFactor
+              obligatorio={mfaObligatorio}
+              conFactor={equipo.filter((m) => m.mfa).length}
+              total={equipo.length}
+            />
+          </div>
         </Card>
 
         <Card flat className="p-6">

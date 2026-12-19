@@ -7,8 +7,10 @@ import { requerirAdmin } from "@/server/admin-session";
 import {
   correosFallidos,
   resumenCorreos,
+  avisoSegundoFactor,
   revisarConfiguracion,
 } from "@/server/modules/sistema";
+import { mfaAdminObligatorio } from "@/server/modules/ajustes-panel";
 
 export const metadata = { title: "Sistema" };
 
@@ -24,11 +26,14 @@ const TIPOS: Record<string, string> = {
 export default async function SistemaPage() {
   const sesion = await requerirAdmin(["admin", "soporte"]);
 
-  const [resumen, fallidos] = await Promise.all([
+  const [resumen, fallidos, mfaObligatorio] = await Promise.all([
     resumenCorreos(7),
     correosFallidos(30),
+    mfaAdminObligatorio(),
   ]);
   const config = revisarConfiguracion();
+  const avisoMfa = avisoSegundoFactor(mfaObligatorio);
+  const avisos = avisoMfa ? [...config.avisos, avisoMfa] : config.avisos;
 
   return (
     <div>
@@ -39,7 +44,7 @@ export default async function SistemaPage() {
       />
 
       <div className="space-y-4">
-        {config.avisos.length > 0 && (
+        {avisos.length > 0 && (
           <Card flat className="p-5">
             <div className="flex items-center gap-2">
               <AlertTriangle
@@ -49,7 +54,7 @@ export default async function SistemaPage() {
               <h2 className="text-lg">Requiere atención</h2>
             </div>
             <ul className="text-muted mt-3 space-y-2 text-sm leading-relaxed">
-              {config.avisos.map((a) => (
+              {avisos.map((a) => (
                 <li key={a}>· {a}</li>
               ))}
             </ul>

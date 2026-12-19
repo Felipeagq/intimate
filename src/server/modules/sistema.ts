@@ -5,7 +5,6 @@ import {
   env,
   almacenamientoHabilitado,
   correoHabilitado,
-  mfaAdminObligatorio,
 } from "../env";
 import { probarSendGrid } from "../email";
 import { probarAlmacenamiento } from "./almacenamiento";
@@ -87,6 +86,18 @@ export type VariableConfig = {
   obligatoria: boolean;
 };
 
+/**
+ * Es la única señal de que el panel está entrando con menos protección de la
+ * normal; se muestra en Sistema y no en cada pantalla. Depende de un ajuste de
+ * la base de datos, por eso no va dentro de `revisarConfiguracion`, que solo
+ * mira variables de entorno.
+ */
+export function avisoSegundoFactor(obligatorio: boolean): string | null {
+  return obligatorio
+    ? null
+    : "El segundo factor del panel está desactivado: ahora basta la contraseña para entrar. Se enciende en Configuración.";
+}
+
 export type GrupoConfig = { grupo: string; variables: VariableConfig[] };
 
 export function revisarConfiguracion(): {
@@ -153,14 +164,6 @@ export function revisarConfiguracion(): {
   ) {
     avisos.push(
       "BETTER_AUTH_URL apunta a localhost en producción: los enlaces de los correos llevarían a cada persona a su propio ordenador.",
-    );
-  }
-
-  // Es la única señal de que el panel está entrando con menos protección de la
-  // normal; se muestra aquí y no en cada pantalla.
-  if (!mfaAdminObligatorio) {
-    avisos.push(
-      "El segundo factor del panel está desactivado (ADMIN_MFA_OBLIGATORIO=false): ahora basta la contraseña para entrar.",
     );
   }
 

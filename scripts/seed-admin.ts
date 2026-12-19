@@ -19,7 +19,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { authAdmin, ROLES, type Rol } from "../src/server/auth-admin";
+import { authAdminActual, ROLES, type Rol } from "../src/server/auth-admin";
 import { db } from "../src/server/db/client";
 import {
   adminUser,
@@ -72,7 +72,7 @@ async function main() {
     throw new Error(`Rol inválido: ${rolPedido}. Opciones: ${ROLES.join(", ")}`);
   }
 
-  const ctx = await authAdmin.$context;
+  const ctx = await (await authAdminActual()).$context;
   const existente = await db.query.adminUser.findFirst({
     where: eq(adminUser.email, email),
   });

@@ -3,7 +3,7 @@ import { and, eq, isNull, ne } from "drizzle-orm";
 import { db } from "../db/client";
 import { adminAccount, adminSession, adminUser } from "../db/schema-admin";
 import { adminInvites } from "../db/schema-admin-invites";
-import { authAdmin, ROLES, type Rol } from "../auth-admin";
+import { authAdminActual, ROLES, type Rol } from "../auth-admin";
 import { enviarEmailSinBloquear, plantillaInvitacionEquipo } from "../email";
 import { env } from "../env";
 
@@ -121,7 +121,7 @@ export async function cambiarContrasenaEquipo(
   });
   if (!usuario) throw new Error("Esa cuenta ya no existe.");
 
-  const ctx = await authAdmin.$context;
+  const ctx = await (await authAdminActual()).$context;
   const hash = await ctx.password.hash(contrasena);
 
   await db.transaction(async (tx) => {
@@ -196,7 +196,7 @@ async function crearUsuarioConContrasena(datos: {
   contrasena: string;
   metodo: string;
 }) {
-  const ctx = await authAdmin.$context;
+  const ctx = await (await authAdminActual()).$context;
   const hash = await ctx.password.hash(datos.contrasena);
 
   const usuario = await ctx.internalAdapter.createUser(
