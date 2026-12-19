@@ -36,8 +36,28 @@ export type Afirmacion = {
   createdAt: string;
 };
 
+export type Promesa = {
+  id: string;
+  cita: string;
+  texto: string;
+  contexto: string | null;
+  etiquetas: string[];
+  cumplida: boolean;
+  cumplidaEn: string | null;
+  testimonio: string | null;
+  createdAt: string;
+  /** Solo en las propias: si la pareja activa puede verla. */
+  compartida?: boolean;
+};
+
 export type Correr = (
   fn: () => Promise<{ ok: boolean; error?: string }>,
 ) => void;
 
 export type Seccion = "resumen" | "checkin" | "plan" | "acuerdos" | "palabras";
+
+/**
+ * Dentro de "Palabras y promesas": cuál se está viendo. "de-pareja" son las
+ * promesas que la otra persona compartió; solo existe si hay pareja.
+ */
+export type VistaPalabras = "palabras" | "promesas" | "de-pareja";

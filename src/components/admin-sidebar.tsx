@@ -6,6 +6,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { AdminNav } from "@/components/admin-nav";
 import { LogoMark } from "@/components/brand/logo";
 import { UsuarioAdmin } from "@/components/usuario-admin";
+import { VersionPanel } from "@/components/version-panel";
 import { cn } from "@/lib/utils";
 import type { Rol } from "@/server/auth-admin";
 
@@ -97,6 +98,12 @@ export function BarraLateralAdmin({
       </div>
 
       <UsuarioAdmin nombre={nombre} email={email} rol={rol} colapsado={colapsada} />
+      <VersionPanel
+        className={cn(
+          "text-cream-100/55 shrink-0 pb-3",
+          colapsada ? "text-center" : "px-4",
+        )}
+      />
     </aside>
   );
 }

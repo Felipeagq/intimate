@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, BookOpen, HandHeart, Sparkles, Users } from "lucide-react";
+import { Home, BookOpen, HandHeart, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AvisosNavegacion } from "@/server/modules/avisos";
 
@@ -10,7 +10,6 @@ const items = [
   { href: "/inicio", label: "Inicio", icon: Home },
   { href: "/devocional", label: "Devocional", icon: BookOpen },
   { href: "/oracion", label: "Oración", icon: HandHeart },
-  { href: "/promesas", label: "Promesas", icon: Sparkles },
   { href: "/pareja", label: "Pareja", icon: Users },
 ];
 

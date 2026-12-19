@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../db/client";
-import { promises } from "../db/schema-app";
+import { couples, promises } from "../db/schema-app";
 import { fechaLocal } from "./fecha";
+import { obtenerPareja } from "./pareja";
 
 export async function listarPromesas(userId: string) {
   return db
@@ -9,6 +10,74 @@ export async function listarPromesas(userId: string) {
     .from(promises)
     .where(eq(promises.autorId, userId))
     .orderBy(desc(promises.createdAt));
+}
+
+/**
+ * Las promesas que la pareja activa compartió con la persona.
+ *
+ * Es la única vía por la que alguien lee una promesa ajena, así que la regla
+ * vive aquí, en una sola consulta, y exige todo a la vez: que quien consulta
+ * sea miembro de una pareja activa, que la promesa esté marcada con el id de
+ * esa pareja y que su autora o autor sea la otra persona. Si se desvinculan,
+ * la pareja deja de ser activa y nada se ve; si alguien se vincula con otra
+ * persona, el id de la pareja nueva no coincide con el de lo compartido antes.
+ */
+export async function listarPromesasDeLaPareja(userId: string) {
+  return db
+    .select({
+      id: promises.id,
+      cita: promises.cita,
+      texto: promises.texto,
+      contexto: promises.contexto,
+      etiquetas: promises.etiquetas,
+      cumplida: promises.cumplida,
+      cumplidaEn: promises.cumplidaEn,
+      testimonio: promises.testimonio,
+      createdAt: promises.createdAt,
+    })
+    .from(promises)
+    .innerJoin(couples, eq(couples.id, promises.coupleId))
+    .where(
+      and(
+        eq(couples.estado, "activa"),
+        or(eq(couples.miembroA, userId), eq(couples.miembroB, userId)),
+        ne(promises.autorId, userId),
+        or(
+          eq(promises.autorId, couples.miembroA),
+          eq(promises.autorId, couples.miembroB),
+        ),
+      ),
+    )
+    .orderBy(desc(promises.createdAt));
+}
+
+/**
+ * Compartir o dejar de compartir una promesa propia con la pareja activa.
+ *
+ * La pareja se averigua en el servidor, nunca se recibe del cliente, y el
+ * filtro por autor es la autorización: nadie cambia promesas ajenas.
+ */
+export async function compartirPromesa(
+  userId: string,
+  promesaId: string,
+  compartir: boolean,
+) {
+  let coupleId: string | null = null;
+
+  if (compartir) {
+    const pareja = await obtenerPareja(userId, "UTC");
+    if (!pareja) throw new Error("Todavía no estás vinculado a una pareja.");
+    coupleId = pareja.coupleId;
+  }
+
+  const [fila] = await db
+    .update(promises)
+    .set({ coupleId, updatedAt: new Date() })
+    .where(and(eq(promises.id, promesaId), eq(promises.autorId, userId)))
+    .returning({ id: promises.id, coupleId: promises.coupleId });
+
+  if (!fila) throw new Error("No encontramos esa promesa.");
+  return fila;
 }
 
 export async function crearPromesa(

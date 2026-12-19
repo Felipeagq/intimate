@@ -481,6 +481,82 @@ async function main() {
   const otraVez = await promesas.promesaDelDia(ana.id, ZONA);
   comprobar("el mismo día devuelve la misma", otraVez?.id === delDia?.id);
 
+  console.log("\n— Promesas compartidas con la pareja —");
+  const promesaDeAna = delDia!;
+  await promesas.crearPromesa(beto.id, {
+    cita: "Salmo 23:1",
+    texto: "El Señor es mi pastor, nada me faltará.",
+  });
+  const promesaDeBeto = (await promesas.listarPromesas(beto.id))[0];
+
+  comprobar(
+    "por defecto una promesa es privada: la pareja no ve nada",
+    (await promesas.listarPromesasDeLaPareja(beto.id)).length === 0,
+  );
+
+  await promesas.compartirPromesa(ana.id, promesaDeAna.id, true);
+  const quePuedeVerBeto = await promesas.listarPromesasDeLaPareja(beto.id);
+  comprobar(
+    "al compartirla, la pareja activa la ve",
+    quePuedeVerBeto.length === 1 && quePuedeVerBeto[0].id === promesaDeAna.id,
+  );
+  comprobar(
+    "y solo recibe lo que se lee, sin autor ni pareja ni la rotación del día",
+    !("autorId" in quePuedeVerBeto[0]) &&
+      !("coupleId" in quePuedeVerBeto[0]) &&
+      !("mostradaEn" in quePuedeVerBeto[0]),
+  );
+  comprobar(
+    "quien la compartió no la recibe de vuelta como si fuera de su pareja",
+    (await promesas.listarPromesasDeLaPareja(ana.id)).length === 0,
+  );
+  comprobar(
+    "la promesa de Beto, que no compartió, sigue siendo solo suya",
+    !(await promesas.listarPromesasDeLaPareja(ana.id)).some(
+      (p) => p.id === promesaDeBeto.id,
+    ),
+  );
+
+  let ajenaNoEditable = false;
+  try {
+    await promesas.compartirPromesa(beto.id, promesaDeAna.id, false);
+  } catch {
+    ajenaNoEditable = true;
+  }
+  comprobar("nadie cambia el estado de compartida de una promesa ajena", ajenaNoEditable);
+  comprobar(
+    "y el intento no la dejó de compartir",
+    (await promesas.listarPromesasDeLaPareja(beto.id)).length === 1,
+  );
+
+  await promesas.compartirPromesa(ana.id, promesaDeAna.id, false);
+  comprobar(
+    "al dejar de compartir, la pareja deja de verla",
+    (await promesas.listarPromesasDeLaPareja(beto.id)).length === 0,
+  );
+
+  const sinPareja = await crearUsuario(CORREOS[2]);
+  await promesas.crearPromesa(sinPareja.id, {
+    cita: "Isaías 41:10",
+    texto: "No temas, porque yo estoy contigo.",
+  });
+  const promesaSinPareja = (await promesas.listarPromesas(sinPareja.id))[0];
+  let sinConQuien = false;
+  try {
+    await promesas.compartirPromesa(sinPareja.id, promesaSinPareja.id, true);
+  } catch {
+    sinConQuien = true;
+  }
+  comprobar("sin pareja activa no hay con quién compartir", sinConQuien);
+  comprobar(
+    "y sin pareja tampoco se ve nada ajeno",
+    (await promesas.listarPromesasDeLaPareja(sinPareja.id)).length === 0,
+  );
+  await db.delete(user).where(eq(user.id, sinPareja.id));
+
+  // Se deja compartida para comprobar qué pasa cuando se desvinculan.
+  await promesas.compartirPromesa(ana.id, promesaDeAna.id, true);
+
   console.log("\n— Acuerdos —");
   const acuerdo = await acuerdos.crearAcuerdo(ana.id, coupleId, {
     titulo: "Devocional tres veces por semana",
@@ -629,12 +705,35 @@ async function main() {
   }
   comprobar("y el espacio compartido deja de ser accesible", sinAcceso);
 
+  comprobar(
+    "al desvincularse, la pareja anterior ya no ve las promesas compartidas",
+    (await promesas.listarPromesasDeLaPareja(beto.id)).length === 0,
+  );
+
   const detalleTrasSalir = await admin.obtenerDetalleCuenta(ana.id);
   comprobar(
     "el detalle sigue mostrando con quién estuvo, ahora archivada",
     detalleTrasSalir?.pareja?.estado === "archivada" &&
       detalleTrasSalir.pareja.email === beto.email &&
       detalleTrasSalir.pareja.archivadaEn !== null,
+  );
+
+  // Ana se vincula con otra persona: lo que compartió con Beto no se filtra.
+  const nueva = await crearUsuario(CORREOS[3]);
+  const { codigo: codigoNuevo } = await pareja.crearInvitacion(ana.id);
+  await pareja.aceptarInvitacion(nueva.id, codigoNuevo);
+  comprobar(
+    "la pareja nueva no ve lo que se compartió con la anterior",
+    (await promesas.listarPromesasDeLaPareja(nueva.id)).length === 0,
+  );
+  await promesas.compartirPromesa(ana.id, promesaDeAna.id, true);
+  comprobar(
+    "pero sí lo que se comparte con ella",
+    (await promesas.listarPromesasDeLaPareja(nueva.id)).length === 1,
+  );
+  comprobar(
+    "y Beto, que ya no es su pareja, sigue sin ver nada",
+    (await promesas.listarPromesasDeLaPareja(beto.id)).length === 0,
   );
 }
 

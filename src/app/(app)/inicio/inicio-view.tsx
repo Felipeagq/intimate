@@ -168,7 +168,7 @@ export function InicioView({ datos: d }: { datos: InicioDatos }) {
               )}
             </Card>
           ) : (
-            <Link href="/promesas" className="block cursor-pointer">
+            <Link href="/pareja?seccion=palabras&vista=promesas" className="block cursor-pointer">
               <Card interactive className="flex items-center gap-3 p-4">
                 <span className="bg-honey-300/40 text-ink-700 dark:text-honey-300 flex size-10 shrink-0 items-center justify-center rounded-xl dark:bg-white/10">
                   <Sparkles className="size-5" aria-hidden />

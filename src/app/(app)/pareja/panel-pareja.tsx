@@ -16,8 +16,8 @@ import {
 import { FranjaDatos } from "@/components/ui/franja-datos";
 import { cn } from "@/lib/utils";
 import { BloqueAcuerdos } from "./bloque-acuerdos";
-import { BloqueAfirmaciones } from "./bloque-afirmaciones";
 import { BloqueCheckin } from "./bloque-checkin";
+import { BloquePalabras } from "./bloque-palabras";
 import { BloquePlan } from "./bloque-plan";
 import { Resumen, type Pendiente } from "./resumen";
 import type {
@@ -27,7 +27,9 @@ import type {
   Correr,
   Plan,
   Plantilla,
+  Promesa,
   Seccion,
+  VistaPalabras,
 } from "./tipos";
 
 const SECCIONES: { id: Seccion; etiqueta: string; icono: LucideIcon }[] = [
@@ -35,7 +37,7 @@ const SECCIONES: { id: Seccion; etiqueta: string; icono: LucideIcon }[] = [
   { id: "checkin", etiqueta: "Check-in", icono: ClipboardCheck },
   { id: "plan", etiqueta: "Plan", icono: Compass },
   { id: "acuerdos", etiqueta: "Acuerdos", icono: ScrollText },
-  { id: "palabras", etiqueta: "Palabras", icono: MessageCircleHeart },
+  { id: "palabras", etiqueta: "Palabras y promesas", icono: MessageCircleHeart },
 ];
 
 export type Hito = { dias: number; etiqueta: string };
@@ -51,6 +53,11 @@ export function PanelPareja({
   diasJuntos,
   hito,
   seccionInicial,
+  vistaInicial,
+  promesas,
+  totalPromesas,
+  promesasCumplidas,
+  promesasDeLaPareja,
 }: {
   miId: string;
   nombrePareja: string;
@@ -63,8 +70,14 @@ export function PanelPareja({
   diasJuntos: number;
   hito: Hito;
   seccionInicial: Seccion;
+  vistaInicial: VistaPalabras;
+  promesas: Promesa[];
+  totalPromesas: number;
+  promesasCumplidas: number;
+  promesasDeLaPareja: Promesa[];
 }) {
   const [seccion, setSeccion] = useState<Seccion>(seccionInicial);
+  const [vista, setVista] = useState<VistaPalabras>(vistaInicial);
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
 
@@ -75,14 +88,28 @@ export function PanelPareja({
       if (!r.ok) setError(r.error ?? "Algo salió mal.");
     });
 
-  const ir = (id: Seccion) => {
-    setSeccion(id);
-    // La sección queda en la dirección: se puede compartir o recargar.
+  // La sección (y, en "Palabras y promesas", cuál de las dos) queda en la
+  // dirección: se puede compartir o recargar.
+  const guardarUrl = (id: Seccion, v: VistaPalabras) => {
+    const params = new URLSearchParams();
+    if (id !== "resumen") params.set("seccion", id);
+    if (id === "palabras" && v !== "palabras") params.set("vista", v);
+    const query = params.toString();
     window.history.replaceState(
       null,
       "",
-      id === "resumen" ? window.location.pathname : `?seccion=${id}`,
+      query ? `?${query}` : window.location.pathname,
     );
+  };
+
+  const ir = (id: Seccion) => {
+    setSeccion(id);
+    guardarUrl(id, vista);
+  };
+
+  const cambiarVista = (v: VistaPalabras) => {
+    setVista(v);
+    guardarUrl("palabras", v);
   };
 
   // Lo que le toca a esta persona. Alimenta el resumen y los globos de la barra.
@@ -162,7 +189,7 @@ export function PanelPareja({
                 aria-controls="panel-seccion"
                 onClick={() => ir(s.id)}
                 className={cn(
-                  "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-xs font-medium transition-colors duration-200 sm:min-h-14",
+                  "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-center text-xs leading-tight font-medium transition-colors duration-200 sm:min-h-14",
                   activa
                     ? "bg-honey-300 text-ink-700"
                     : "text-muted hover:text-foreground",
@@ -234,9 +261,15 @@ export function PanelPareja({
           />
         )}
         {seccion === "palabras" && (
-          <BloqueAfirmaciones
+          <BloquePalabras
+            vista={vista}
+            alCambiar={cambiarVista}
             afirmaciones={afirmaciones}
             nombrePareja={nombrePareja}
+            promesas={promesas}
+            totalPromesas={totalPromesas}
+            promesasCumplidas={promesasCumplidas}
+            promesasDeLaPareja={promesasDeLaPareja}
             pendiente={pendiente}
             correr={correr}
           />

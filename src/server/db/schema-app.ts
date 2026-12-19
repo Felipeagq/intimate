@@ -172,6 +172,13 @@ export const promises = pgTable(
     autorId: text("autor_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // Sin valor, la promesa es solo de su autor. Con valor, la ve la pareja
+    // activa que tenga ese id. Se guarda la pareja y no un booleano para que,
+    // si se desvinculan y luego se vincula otra persona, lo compartido antes
+    // no se filtre a la nueva pareja.
+    coupleId: uuid("couple_id").references(() => couples.id, {
+      onDelete: "set null",
+    }),
     cita: text("cita").notNull(),
     texto: text("texto").notNull(),
     contexto: text("contexto"),
@@ -184,7 +191,10 @@ export const promises = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
-  (t) => [index("promises_autor_idx").on(t.autorId)],
+  (t) => [
+    index("promises_autor_idx").on(t.autorId),
+    index("promises_couple_idx").on(t.coupleId),
+  ],
 );
 
 // --------------------------------------------------------------- Acuerdos

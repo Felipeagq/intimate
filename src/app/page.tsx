@@ -80,7 +80,7 @@ const faqs = [
   },
   {
     q: "¿Pueden ver lo que escribo?",
-    a: "Solo lo que decidas compartir. Tu devocional personal, tus promesas y tus peticiones privadas no son visibles para nadie más, ni para tu pareja ni para nosotros.",
+    a: "Solo lo que decidas compartir. Tu devocional personal y tus peticiones privadas no son visibles para nadie más, ni para tu pareja ni para nosotros. Tus promesas también son privadas, hasta que decidas compartir alguna con tu pareja; tú eliges cuáles y puedes dejar de compartirlas cuando quieras.",
   },
   {
     q: "¿De qué iglesia es?",

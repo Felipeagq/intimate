@@ -4,7 +4,7 @@ export default function PrivacidadPage() {
   return (
     <>
       <h1 className="text-3xl sm:text-4xl">Política de privacidad</h1>
-      <p className="text-muted text-sm">Última actualización: 25 de octubre de 2026</p>
+      <p className="text-muted text-sm">Última actualización: 18 de diciembre de 2026</p>
 
       <h2>Qué guardamos</h2>
       <p>
@@ -17,8 +17,9 @@ export default function PrivacidadPage() {
       <ul>
         <li>Tú, siempre.</li>
         <li>
-          Tu pareja, solo el contenido que marcas como compartido o que
-          pertenece al espacio de pareja.
+          Tu pareja, solo el contenido que marcas como compartido (por ejemplo,
+          una promesa que decides compartir, una por una) o que pertenece al
+          espacio de pareja.
         </li>
         <li>
           Nadie de nuestro equipo. El panel de administración no puede mostrar
@@ -41,7 +42,9 @@ export default function PrivacidadPage() {
       <h2>Cuando una pareja se desvincula</h2>
       <p>
         Cada quien conserva una copia de lo que escribió. El espacio compartido
-        se archiva y deja de ser accesible para ambos.
+        se archiva y deja de ser accesible para ambos. Las promesas que habías
+        compartido dejan de verse para tu pareja en ese mismo momento, y no
+        se muestran a quien se vincule contigo después.
       </p>
 
       <h2>Tus derechos</h2>

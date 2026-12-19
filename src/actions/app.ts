@@ -98,7 +98,7 @@ export async function crearPromesa(entrada: z.input<typeof esquemaPromesa>) {
   return ejecutar((ctx) => {
     const datos = esquemaPromesa.parse(entrada);
     return promesasModulo.crearPromesa(ctx.userId, datos);
-  }, ["/promesas", "/inicio"]);
+  }, ["/pareja", "/inicio"]);
 }
 
 export async function marcarPromesaCumplida(
@@ -107,7 +107,14 @@ export async function marcarPromesaCumplida(
 ) {
   return ejecutar(
     (ctx) => promesasModulo.marcarCumplida(ctx.userId, promesaId, testimonio),
-    ["/promesas"],
+    ["/pareja"],
+  );
+}
+
+export async function compartirPromesa(promesaId: string, compartir: boolean) {
+  return ejecutar(
+    (ctx) => promesasModulo.compartirPromesa(ctx.userId, promesaId, compartir),
+    ["/pareja"],
   );
 }
 

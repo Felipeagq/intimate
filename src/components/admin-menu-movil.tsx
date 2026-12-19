@@ -6,6 +6,7 @@ import { Menu, X } from "lucide-react";
 import { AdminNav } from "@/components/admin-nav";
 import { LogoMark } from "@/components/brand/logo";
 import { UsuarioAdmin } from "@/components/usuario-admin";
+import { VersionPanel } from "@/components/version-panel";
 import type { Rol } from "@/server/auth-admin";
 
 const FOCALIZABLES =
@@ -150,6 +151,7 @@ export function AdminMenuMovil({
             </div>
 
             <UsuarioAdmin nombre={nombre} email={email} rol={rol} />
+            <VersionPanel className="text-cream-100/55 shrink-0 px-4 pb-3" />
           </div>
         </div>
       )}
