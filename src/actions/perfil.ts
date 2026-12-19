@@ -88,7 +88,7 @@ export async function fijarZonaHoraria(
       .set({ zonaHoraria: zona, zonaConfirmada: true, updatedAt: new Date() })
       .where(eq(user.id, ctx.userId));
 
-    for (const ruta of ["/ajustes", "/inicio", "/oracion", "/pareja"]) {
+    for (const ruta of ["/ajustes", "/inicio", "/devocional", "/pareja"]) {
       revalidatePath(ruta);
     }
     return { ok: true };

@@ -5,7 +5,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { FilaEstado } from "@/components/ui/fila-estado";
 import { FranjaDatos } from "@/components/ui/franja-datos";
 import { BotonCuenta } from "@/components/cabecera-app";
-import { RegistrarOracion } from "../oracion/registrar-oracion";
+import { RegistrarOracion } from "../devocional/registrar-oracion";
 
 export type InicioDatos = {
   nombre: string;
@@ -19,15 +19,18 @@ export type InicioDatos = {
     yoRespondi: boolean;
     parejaRespondio: boolean;
   } | null;
-  /** Solo sin pareja: lo que ya hay empezado hoy. */
-  devocionalPersonal: { pasaje: string; completado: boolean } | null;
   oracionHoy: boolean;
   /** Solo si la semana tiene un check-in sin revelar. */
   checkin: { preguntas: number; yoRespondi: boolean } | null;
   rachaPareja: number;
-  rachaPersonal: number;
   constanciaDelMes: number;
-  promesa: { texto: string; cita: string; guardada: string | null } | null;
+  /** `deNombre`: de quién es, cuando la compartió la pareja. */
+  promesa: {
+    texto: string;
+    cita: string;
+    deNombre: string | null;
+    guardada: string | null;
+  } | null;
 };
 
 /**
@@ -55,14 +58,14 @@ export function InicioView({ datos: d }: { datos: InicioDatos }) {
         <BotonCuenta className="absolute top-0 right-0" />
       </header>
 
-      {/* Las rachas, en una línea. En escritorio van en la columna lateral. */}
+      {/* La racha de pareja y la constancia, en una línea. En escritorio la
+          racha está en la barra lateral y la constancia en la columna. */}
       <FranjaDatos
         className="mb-4 lg:hidden"
         datos={[
           ...(conPareja
             ? [{ valor: d.rachaPareja, etiqueta: "Racha de pareja", icono: Flame }]
             : []),
-          { valor: d.rachaPersonal, etiqueta: "Tu racha", icono: Flame },
           { valor: `${d.constanciaDelMes}%`, etiqueta: "Constancia" },
         ]}
       />
@@ -109,8 +112,8 @@ export function InicioView({ datos: d }: { datos: InicioDatos }) {
                   <h2 className="text-lg leading-snug">Invita a tu pareja</h2>
                   <p className="text-muted mt-1 text-sm leading-relaxed">
                     El devocional de los dos, los acuerdos y la racha de pareja
-                    se abren cuando acepte. Mientras tanto, todo lo personal ya
-                    funciona.
+                    se abren cuando acepte. Mientras tanto, ya puedes registrar
+                    tu oración y guardar tus promesas.
                   </p>
                 </div>
               </div>
@@ -129,20 +132,10 @@ export function InicioView({ datos: d }: { datos: InicioDatos }) {
             <h2 className="text-muted font-sans text-xs font-medium tracking-wide uppercase">
               Tu constancia
             </h2>
-            <ul className="mt-3 grid grid-cols-2 gap-3">
-              <li>
-                <p className="font-display text-3xl leading-none">
-                  {d.rachaPersonal}
-                </p>
-                <p className="text-muted mt-1 text-xs">Tu racha</p>
-              </li>
-              <li>
-                <p className="font-display text-3xl leading-none">
-                  {d.constanciaDelMes}%
-                </p>
-                <p className="text-muted mt-1 text-xs">Constancia del mes</p>
-              </li>
-            </ul>
+            <p className="font-display mt-3 text-3xl leading-none">
+              {d.constanciaDelMes}%
+            </p>
+            <p className="text-muted mt-1 text-xs">Constancia del mes</p>
           </Card>
 
           {d.promesa ? (
@@ -159,6 +152,11 @@ export function InicioView({ datos: d }: { datos: InicioDatos }) {
                 </p>
                 <cite className="text-accent mt-2 block text-sm font-medium not-italic">
                   {d.promesa.cita}
+                  {d.promesa.deNombre && (
+                    <span className="text-muted font-normal">
+                      {" · "}de {d.promesa.deNombre}
+                    </span>
+                  )}
                 </cite>
               </blockquote>
               {d.promesa.guardada && (
@@ -168,7 +166,7 @@ export function InicioView({ datos: d }: { datos: InicioDatos }) {
               )}
             </Card>
           ) : (
-            <Link href="/pareja?seccion=palabras&vista=promesas" className="block cursor-pointer">
+            <Link href="/pareja?seccion=palabras#promesas" className="block cursor-pointer">
               <Card interactive className="flex items-center gap-3 p-4">
                 <span className="bg-honey-300/40 text-ink-700 dark:text-honey-300 flex size-10 shrink-0 items-center justify-center rounded-xl dark:bg-white/10">
                   <Sparkles className="size-5" aria-hidden />
@@ -190,7 +188,6 @@ export function InicioView({ datos: d }: { datos: InicioDatos }) {
 }
 
 function FilaDevocional({ datos: d }: { datos: InicioDatos }) {
-  // Con pareja, lo de hoy es el devocional de los dos.
   if (d.nombrePareja) {
     const dp = d.devocionalPareja;
 
@@ -231,20 +228,16 @@ function FilaDevocional({ datos: d }: { datos: InicioDatos }) {
     );
   }
 
-  // Sin pareja, lo de hoy es el devocional personal.
-  const dp = d.devocionalPersonal;
+  // Sin pareja no hay devocional: se hace entre los dos. La fila lo dice y
+  // lleva a invitar, que es lo que lo destraba.
   return (
     <FilaEstado
-      hecho={Boolean(dp?.completado)}
-      titulo="Tu devocional"
-      detalle={
-        !dp
-          ? "Un pasaje y unos 10 minutos con Dios."
-          : `${dp.completado ? "Terminado." : "En curso."} ${dp.pasaje}`
-      }
+      hecho={false}
+      titulo="Devocional en pareja"
+      detalle="Se hace entre los dos. Invita a tu pareja para empezar."
       accion={
-        <Link href="/devocional" className={boton(!dp?.completado)}>
-          {!dp ? "Empezar" : dp.completado ? "Ver" : "Seguir"}
+        <Link href="/vincular" className={boton(false)}>
+          Invitar
         </Link>
       }
     />

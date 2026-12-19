@@ -646,11 +646,6 @@ export async function desgloseModulos(hoy = hoyDelPanel()): Promise<FilaModulo[]
            count(*) filter (where fecha_local >= ${hace14} and fecha_local < ${hace7})::int as previa
       from ${devotionals} where scope = 'pareja'
     union all
-    select 'Devocional personal',
-           count(*) filter (where fecha_local >= ${hace7})::int,
-           count(*) filter (where fecha_local >= ${hace14} and fecha_local < ${hace7})::int
-      from ${devotionals} where scope = 'personal'
-    union all
     select 'Oración',
            count(*) filter (where fecha_local >= ${hace7})::int,
            count(*) filter (where fecha_local >= ${hace14} and fecha_local < ${hace7})::int

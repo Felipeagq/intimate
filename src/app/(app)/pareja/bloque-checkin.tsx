@@ -5,9 +5,10 @@ import { Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EditorEnriquecido } from "@/components/editor-enriquecido";
+import { Textarea } from "@/components/ui/field";
 import { TextoEnriquecido } from "@/components/texto-enriquecido";
 import { formatDate } from "@/lib/utils";
+import { aTextoPlano } from "@/lib/texto-plano";
 import { responderCheckin } from "@/actions/app";
 import type { Checkin, Correr } from "./tipos";
 
@@ -22,12 +23,11 @@ export function BloqueCheckin({
   pendiente: boolean;
   correr: Correr;
 }) {
+  // Las respuestas de antes pudieron guardarse con formato: aquí se editan como texto simple.
   const [respuestas, setRespuestas] = useState<string[]>(
-    checkin.misRespuestas ?? checkin.preguntas.map(() => ""),
+    checkin.misRespuestas?.map(aTextoPlano) ?? checkin.preguntas.map(() => ""),
   );
   const [editando, setEditando] = useState(!checkin.yoRespondi);
-  // Cada vez que se abre el formulario, los editores se reinician con lo guardado.
-  const [tanda, setTanda] = useState(0);
 
   const incompleto = respuestas.some((r) => !r.trim());
 
@@ -69,16 +69,15 @@ export function BloqueCheckin({
               <p id={`q-${i}`} className="mb-2 text-sm font-medium">
                 {pregunta}
               </p>
-              <EditorEnriquecido
-                key={`${tanda}-${i}`}
-                valor={respuestas[i] ?? ""}
-                limite={2000}
-                herramientas="basicas"
-                idEtiqueta={`q-${i}`}
+              <Textarea
+                aria-labelledby={`q-${i}`}
+                maxLength={2000}
+                value={respuestas[i] ?? ""}
                 placeholder="Escribe con calma…"
-                onCambio={(md) =>
-                  setRespuestas((r) => r.map((v, j) => (j === i ? md : v)))
-                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setRespuestas((r) => r.map((x, j) => (j === i ? v : x)));
+                }}
               />
             </div>
           ))}
@@ -129,10 +128,7 @@ export function BloqueCheckin({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setTanda((t) => t + 1);
-              setEditando(true);
-            }}
+            onClick={() => setEditando(true)}
           >
             Cambiar mis respuestas
           </Button>

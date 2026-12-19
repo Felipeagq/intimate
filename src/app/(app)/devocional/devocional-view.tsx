@@ -1,110 +1,134 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
-import { List, UserPlus } from "lucide-react";
+import { BookOpen, HandHeart, List } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
-import { SelectorTipo, type EstadoTipo, type Tipo } from "./selector-tipo";
+import { Card } from "@/components/ui/card";
 import {
   DevocionalParejaDetalle,
   FormularioPasajePareja,
   type DevocionalPareja,
 } from "./editor-pareja";
-import { EditorPersonal, type Personal } from "./editor-personal";
+import {
+  PanelConstancia,
+  type MetricasConstancia,
+  type RachaPareja,
+} from "./panel-constancia";
+import { PanelPeticiones } from "./panel-peticiones";
+import { RegistrarOracion } from "./registrar-oracion";
 
+type Tono = "neutral" | "honey" | "success" | "warning";
+
+/** Separa las dos mitades de la pantalla sin añadir pestañas. */
+const SECCION = "border-ink-700/10 border-t pt-8 dark:border-white/10";
+
+/**
+ * Devocionales: el devocional de hoy y la oración, en una sola pantalla.
+ *
+ * El devocional solo se hace en pareja. Escribir la respuesta de hoy ya cuenta
+ * como oración del día (lo resuelve el servidor), y la oración suelta, las
+ * peticiones y la constancia viven debajo, para quien ora fuera del devocional
+ * o aún no tiene pareja. No hay pestañas: se recorre hacia abajo. Poco texto:
+ * lo que la pantalla ya muestra no se explica.
+ */
 export function DevocionalView({
   tienePareja,
   nombrePareja,
-  miNombre,
   devocionalPareja,
-  personal,
   fecha,
+  hoyRegistrado,
+  metricas,
+  racha,
+  propias,
+  compartidas,
 }: {
   tienePareja: boolean;
   nombrePareja: string | null;
-  miNombre: string;
   devocionalPareja: DevocionalPareja | null;
-  personal: Personal | null;
   /** Hoy, ya formateado en la zona de la persona: se calcula en el servidor. */
   fecha: string;
+  hoyRegistrado: boolean;
+  metricas: MetricasConstancia;
+  /** Solo con pareja: la única racha de la app es la de los dos. */
+  racha: RachaPareja | null;
+  propias: React.ComponentProps<typeof PanelPeticiones>["propias"];
+  compartidas: React.ComponentProps<typeof PanelPeticiones>["compartidas"];
 }) {
-  const [modo, setModo] = useState<Tipo>(
-    tienePareja ? "pareja" : "personal",
-  );
-
-  const estados: Record<Tipo, EstadoTipo> = {
-    pareja: estadoPareja(tienePareja, devocionalPareja, nombrePareja),
-    personal: !personal
-      ? { texto: "Sin empezar", tono: "neutral" }
-      : personal.completado
-        ? { texto: "Terminado", tono: "success" }
-        : { texto: "En curso", tono: "honey" },
-  };
+  const nombre = nombrePareja ?? "tu pareja";
+  const estado = estadoPareja(tienePareja, devocionalPareja, nombrePareja);
 
   return (
     <div>
       <PageHeader
         eyebrow={fecha}
-        title={modo === "pareja" ? "Juntos, hoy" : "Tu tiempo con Dios"}
-        description={
-          modo === "pareja"
-            ? "Cada uno escribe por separado. Las respuestas se revelan cuando ambos terminan."
-            : "Método SOAP, una sección a la vez. El borrador se guarda al avanzar."
-        }
+        title="Devocionales"
       />
 
-      {/* El selector y el acceso al historial comparten la fila: así el
-          historial no cuesta una línea más. "Nuevo" se quitó de aquí porque
-          esta misma pantalla ya abre el formulario del pasaje de hoy; para
-          otro devocional personal está "Hacer otro" y el historial. */}
-      <div className="mb-4 flex items-center gap-2">
-        <SelectorTipo
-          className="min-w-0 flex-1"
-          valor={modo}
-          onCambiar={setModo}
-          orden={["pareja", "personal"]}
-          estados={estados}
-        />
-        <Link
-          href="/devocional/historial"
-          aria-label="Ver todos los devocionales"
-          className={buttonStyles({
-            variant: "secondary",
-            size: "sm",
-            className: "min-w-11 shrink-0 px-3 sm:px-4",
-          })}
-        >
-          <List className="size-4" aria-hidden />
-          <span className="hidden sm:inline">Historial</span>
-        </Link>
-      </div>
+      <div className="space-y-8">
+        <section aria-labelledby="devocional-hoy" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <BookOpen className="text-accent size-5 shrink-0" aria-hidden />
+              <h2 id="devocional-hoy" className="text-2xl leading-tight">
+                Devocional de hoy
+              </h2>
+            </div>
+            {estado && <Badge tone={estado.tono}>{estado.texto}</Badge>}
+          </div>
 
-      {modo === "pareja" ? (
-        !tienePareja ? (
-          <EmptyState
-            icon={UserPlus}
-            titulo="El devocional en pareja necesita a los dos"
-            descripcion="Cuando tu pareja acepte la invitación, podrán elegir un pasaje y escribir cada uno por su lado."
-            accion={
-              <Link href="/vincular" className={buttonStyles()}>
+          {!tienePareja ? (
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+              <p className="text-muted">Se hace entre los dos.</p>
+              <Link
+                href="/vincular"
+                className={buttonStyles({ size: "sm", className: "min-w-0" })}
+              >
                 Invitar a mi pareja
               </Link>
-            }
+            </Card>
+          ) : devocionalPareja ? (
+            <DevocionalParejaDetalle
+              devocional={devocionalPareja}
+              nombrePareja={nombre}
+            />
+          ) : (
+            <FormularioPasajePareja />
+          )}
+
+          <div className="flex justify-end">
+            <Link
+              href="/devocional/historial"
+              className={buttonStyles({ variant: "ghost", size: "sm" })}
+            >
+              <List className="size-4" aria-hidden />
+              Historial
+            </Link>
+          </div>
+        </section>
+
+        <section
+          id="oracion"
+          aria-labelledby="oracion-titulo"
+          className={`${SECCION} scroll-mt-20 space-y-4`}
+        >
+          <div className="flex items-center gap-2">
+            <HandHeart className="text-accent size-5 shrink-0" aria-hidden />
+            <h2 id="oracion-titulo" className="text-2xl leading-tight">
+              Oración
+            </h2>
+          </div>
+
+          <RegistrarOracion yaRegistrado={hoyRegistrado} />
+
+          <PanelPeticiones
+            propias={propias}
+            compartidas={compartidas}
+            nombrePareja={nombrePareja}
           />
-        ) : devocionalPareja ? (
-          <DevocionalParejaDetalle
-            devocional={devocionalPareja}
-            nombrePareja={nombrePareja ?? "tu pareja"}
-            miNombre={miNombre}
-          />
-        ) : (
-          <FormularioPasajePareja nombrePareja={nombrePareja ?? "tu pareja"} />
-        )
-      ) : (
-        <EditorPersonal inicial={personal} />
-      )}
+
+          <PanelConstancia metricas={metricas} racha={racha} />
+        </section>
+      </div>
     </div>
   );
 }
@@ -113,8 +137,9 @@ function estadoPareja(
   tienePareja: boolean,
   d: DevocionalPareja | null,
   nombre: string | null,
-): EstadoTipo {
-  if (!tienePareja) return { texto: "Sin vincular", tono: "neutral" };
+): { texto: string; tono: Tono } | null {
+  // Sin pareja el aviso ya lo da la tarjeta de abajo: una marca más sobraría.
+  if (!tienePareja) return null;
   if (!d) return { texto: "Elegir pasaje", tono: "neutral" };
   if (d.revelado) return { texto: "Revelado", tono: "success" };
   if (d.yoRespondi) {

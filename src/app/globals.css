@@ -319,18 +319,6 @@
   text-underline-offset: 3px;
 }
 
-.editor-enriquecido .tiptap {
-  min-height: 10rem;
-  outline: none;
-}
-.editor-enriquecido .tiptap p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  height: 0;
-  pointer-events: none;
-  opacity: 0.55;
-}
-
 /* ============================================================
    Panel de administración — minimalista
    Todo lo de aquí solo aplica dentro de `.admin-ui`: la app de los

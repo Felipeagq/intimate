@@ -12,12 +12,14 @@ import { listarAcuerdos, listarAfirmaciones } from "@/server/modules/acuerdos";
 import {
   contarPromesas,
   listarPromesas,
+  contarPromesasNuevasDeLaPareja,
   listarPromesasDeLaPareja,
 } from "@/server/modules/promesas";
+import { leerPromesasVistas } from "@/server/promesas-vistas";
 import { PLANTILLAS_ACUERDO } from "@/content/plan-noviazgo";
 import { formatDate } from "@/lib/utils";
 import { fechaLocal, proximoHito } from "@/server/modules/fecha";
-import type { Promesa, Seccion, VistaPalabras } from "./tipos";
+import type { Promesa, Seccion } from "./tipos";
 
 export const metadata = { title: "Pareja" };
 
@@ -26,26 +28,25 @@ const SECCIONES: Seccion[] = ["resumen", "checkin", "plan", "acuerdos", "palabra
 export default async function ParejaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ seccion?: string; vista?: string }>;
+  searchParams: Promise<{ seccion?: string }>;
 }) {
   const ctx = await contextoApp();
-  const { seccion, vista } = await searchParams;
+  const { seccion } = await searchParams;
   const seccionInicial = SECCIONES.find((s) => s === seccion) ?? "resumen";
-  // "De {nombre}" solo existe con pareja; sin ella cae en las promesas propias.
-  const vistaInicial: VistaPalabras =
-    vista === "promesas" || (vista === "de-pareja" && !ctx.pareja)
-      ? "promesas"
-      : vista === "de-pareja"
-        ? "de-pareja"
-        : "palabras";
 
   // Las promesas son de cada persona y no dependen de la pareja: se piden
   // antes de saber si la hay, porque quien aún no se vincula también las ve.
-  const [listaPromesas, conteoPromesas, deLaPareja] = await Promise.all([
-    listarPromesas(ctx.userId),
-    contarPromesas(ctx.userId),
-    ctx.pareja ? listarPromesasDeLaPareja(ctx.userId) : Promise.resolve([]),
-  ]);
+  const [listaPromesas, conteoPromesas, deLaPareja, promesasNuevas] =
+    await Promise.all([
+      listarPromesas(ctx.userId),
+      contarPromesas(ctx.userId),
+      ctx.pareja ? listarPromesasDeLaPareja(ctx.userId) : Promise.resolve([]),
+      ctx.pareja
+        ? leerPromesasVistas(ctx.userId).then((vistas) =>
+            contarPromesasNuevasDeLaPareja(ctx.userId, vistas),
+          )
+        : 0,
+    ]);
   const promesas: Promesa[] = listaPromesas.map((p) => ({
     id: p.id,
     cita: p.cita,
@@ -178,11 +179,11 @@ export default async function ParejaPage({
         diasJuntos={ctx.pareja.diasJuntos}
         hito={{ dias: hito.dias, etiqueta: hito.etiqueta }}
         seccionInicial={seccionInicial}
-        vistaInicial={vistaInicial}
         promesas={promesas}
         totalPromesas={conteoPromesas.total}
         promesasCumplidas={conteoPromesas.cumplidas}
         promesasDeLaPareja={promesasDeLaPareja}
+        promesasNuevas={promesasNuevas}
         afirmaciones={afirmaciones.map((a) => ({
           id: a.id,
           mensaje: a.mensaje,

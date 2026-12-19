@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { AlertCircle, Archive, Check, HandHeart, Plus } from "lucide-react";
+import { AlertCircle, Archive, Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BotonAlternar } from "@/components/ui/boton-alternar";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
-import { EmptyState } from "@/components/ui/empty-state";
 import { crearPeticion, cambiarEstadoPeticion } from "@/actions/app";
 import { formatDate } from "@/lib/utils";
 
@@ -122,17 +121,7 @@ export function PanelPeticiones({
       )}
 
       {activas.length === 0 && !formulario ? (
-        <EmptyState
-          icon={HandHeart}
-          titulo="No tienes peticiones activas"
-          descripcion="Anota aquello por lo que estás orando. Cuando Dios responda, podrás marcarlo y guardar lo que pasó."
-          accion={
-            <Button onClick={() => setFormulario(true)}>
-              <Plus className="size-4" aria-hidden />
-              Escribir la primera
-            </Button>
-          }
-        />
+        <p className="text-muted">Aún no tienes peticiones.</p>
       ) : (
         <div className="space-y-3">
           {activas.map((p) => (

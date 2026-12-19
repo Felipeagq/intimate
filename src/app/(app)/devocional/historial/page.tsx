@@ -4,7 +4,6 @@ import {
   Check,
   ChevronRight,
   Clock,
-  Plus,
   Users,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -13,44 +12,25 @@ import { buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { contextoApp } from "@/server/session";
-import { fechaLocal } from "@/server/modules/fecha";
 import {
   listarDevocionales,
   type ItemDevocional,
-  type TipoHistorial,
 } from "@/server/modules/devocional";
 import { cn, formatDateOnly } from "@/lib/utils";
 
-export const metadata = { title: "Todos los devocionales" };
-
-const FILTROS: { id: TipoHistorial; etiqueta: string }[] = [
-  { id: "todos", etiqueta: "Todos" },
-  { id: "personal", etiqueta: "Personales" },
-  { id: "pareja", etiqueta: "En pareja" },
-];
-
-function esTipo(valor: string | undefined): valor is TipoHistorial {
-  return valor === "todos" || valor === "personal" || valor === "pareja";
-}
+export const metadata = { title: "Historial de devocionales" };
 
 /** "Octubre de 2026", para agrupar la lista. */
 function mesDe(fecha: string) {
   return formatDateOnly(fecha, { month: "long", year: "numeric" });
 }
 
-export default async function HistorialPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tipo?: string }>;
-}) {
+export default async function HistorialPage() {
   const ctx = await contextoApp();
-  const { tipo: pedido } = await searchParams;
-  const tipo: TipoHistorial = esTipo(pedido) ? pedido : "todos";
 
   const devocionales = await listarDevocionales(
     ctx.userId,
     ctx.pareja?.coupleId ?? null,
-    { tipo },
   );
 
   // Agrupados por mes: una lista larga de fechas sueltas se vuelve difícil de
@@ -65,88 +45,27 @@ export default async function HistorialPage({
 
   const nombrePareja = ctx.pareja?.parejaNombre ?? "tu pareja";
 
-  const mesActual = fechaLocal(ctx.zona).slice(0, 7);
-  const resumen = [
-    { valor: devocionales.length, etiqueta: "En total" },
-    {
-      valor: devocionales.filter((d) => d.fechaLocal.startsWith(mesActual)).length,
-      etiqueta: "Este mes",
-    },
-    { valor: devocionales.filter((d) => d.completado).length, etiqueta: "Terminados" },
-  ];
-
   return (
     <div>
 
       <PageHeader
-        volver={{ href: "/devocional", etiqueta: "Devocional de hoy" }}
-        eyebrow="Devocional"
-        title="Todos los devocionales"
-        description="Lo que has hecho hasta hoy, lo tuyo y lo de los dos. Toca uno para abrirlo, seguir escribiendo o terminarlo."
-        action={
-          <Link href="/devocional/nuevo" className={buttonStyles()}>
-            <Plus className="size-4" aria-hidden />
-            Nuevo devocional
-          </Link>
-        }
+        volver={{ href: "/devocional", etiqueta: "Devocionales" }}
+        title="Historial"
       />
-
-      <nav
-        aria-label="Filtrar devocionales"
-        className="glass mb-5 inline-flex gap-1 p-1.5"
-      >
-        {FILTROS.map((f) => (
-          <Link
-            key={f.id}
-            href={
-              f.id === "todos"
-                ? "/devocional/historial"
-                : `/devocional/historial?tipo=${f.id}`
-            }
-            aria-current={tipo === f.id ? "page" : undefined}
-            className={cn(
-              "flex min-h-11 cursor-pointer items-center rounded-2xl px-5 text-sm font-medium transition-colors duration-200",
-              tipo === f.id
-                ? "bg-honey-300 text-ink-700"
-                : "text-muted hover:text-foreground",
-            )}
-          >
-            {f.etiqueta}
-          </Link>
-        ))}
-      </nav>
 
       {devocionales.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          titulo={
-            tipo === "pareja"
-              ? "Todavía no han hecho ninguno juntos"
-              : "Todavía no hay devocionales"
-          }
-          descripcion={
-            tipo === "pareja"
-              ? "Cuando alguno de los dos elija un pasaje, el devocional aparecerá aquí con el estado de cada uno."
-              : "Empieza el primero: eliges un pasaje y escribes lo que Dios te dijo, una sección a la vez."
-          }
+          titulo="Aún no hay devocionales"
+          descripcion="Aparecerán aquí cuando elijan el primer pasaje."
           accion={
-            <Link href="/devocional/nuevo" className={buttonStyles()}>
-              <Plus className="size-4" aria-hidden />
-              Nuevo devocional
+            <Link href="/devocional" className={buttonStyles()}>
+              Ir al devocional de hoy
             </Link>
           }
         />
       ) : (
         <div className="space-y-6">
-          <Card className="divide-ink-700/10 grid grid-cols-3 divide-x p-4 dark:divide-white/10">
-            {resumen.map((r) => (
-              <div key={r.etiqueta} className="px-2 text-center">
-                <p className="font-display text-2xl sm:text-3xl">{r.valor}</p>
-                <p className="text-muted mt-0.5 text-xs">{r.etiqueta}</p>
-              </div>
-            ))}
-          </Card>
-
           {meses.map((grupo) => (
             <section key={grupo.mes}>
               <h2 className="text-muted mb-2 px-1 text-xs font-medium tracking-wide uppercase">
@@ -207,8 +126,9 @@ function Fila({
               })}
               {". "}
             </span>
-            {item.titulo ? `${item.pasaje} · ` : ""}
-            {item.tipo === "pareja" ? "En pareja" : "Personal"}
+            {[item.titulo ? item.pasaje : null, item.tipo === "personal" ? "Personal · anterior" : null]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
 

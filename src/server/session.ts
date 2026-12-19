@@ -6,7 +6,7 @@ import { auth } from "./auth";
 import { db } from "./db/client";
 import { user } from "./db/schema";
 import { obtenerPareja, type ParejaActiva } from "./modules/pareja";
-import { rachaDePareja } from "./modules/oracion";
+import { resumenRachaDePareja } from "./modules/oracion";
 import { urlsDeFotos } from "./modules/almacenamiento";
 
 export async function obtenerSesion() {
@@ -109,9 +109,12 @@ export async function contextoParaAccion(): Promise<ContextoApp> {
 export const contextoApp = cache(contextoParaAccion);
 
 /** La racha de pareja la pintan el layout y varias páginas: una sola consulta. */
-export const rachaCompartida = cache((coupleId: string, zona: string) =>
-  rachaDePareja(coupleId, zona),
+export const resumenRachaCompartida = cache((coupleId: string, zona: string) =>
+  resumenRachaDePareja(coupleId, zona),
 );
+
+export const rachaCompartida = async (coupleId: string, zona: string) =>
+  (await resumenRachaCompartida(coupleId, zona)).actual;
 
 function capitalizar(texto: string) {
   const limpio = texto.replace(/[._-]+/g, " ").trim();

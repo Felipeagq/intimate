@@ -17,7 +17,7 @@ import { FranjaDatos } from "@/components/ui/franja-datos";
 import { cn } from "@/lib/utils";
 import { BloqueAcuerdos } from "./bloque-acuerdos";
 import { BloqueCheckin } from "./bloque-checkin";
-import { BloquePalabras } from "./bloque-palabras";
+import { BloquePalabrasYPromesas } from "./bloque-palabras-y-promesas";
 import { BloquePlan } from "./bloque-plan";
 import { Resumen, type Pendiente } from "./resumen";
 import type {
@@ -29,7 +29,6 @@ import type {
   Plantilla,
   Promesa,
   Seccion,
-  VistaPalabras,
 } from "./tipos";
 
 const SECCIONES: { id: Seccion; etiqueta: string; icono: LucideIcon }[] = [
@@ -53,11 +52,11 @@ export function PanelPareja({
   diasJuntos,
   hito,
   seccionInicial,
-  vistaInicial,
   promesas,
   totalPromesas,
   promesasCumplidas,
   promesasDeLaPareja,
+  promesasNuevas,
 }: {
   miId: string;
   nombrePareja: string;
@@ -70,14 +69,14 @@ export function PanelPareja({
   diasJuntos: number;
   hito: Hito;
   seccionInicial: Seccion;
-  vistaInicial: VistaPalabras;
   promesas: Promesa[];
   totalPromesas: number;
   promesasCumplidas: number;
   promesasDeLaPareja: Promesa[];
+  /** Promesas de la pareja que esta persona aún no ha visto. */
+  promesasNuevas: number;
 }) {
   const [seccion, setSeccion] = useState<Seccion>(seccionInicial);
-  const [vista, setVista] = useState<VistaPalabras>(vistaInicial);
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
 
@@ -88,28 +87,11 @@ export function PanelPareja({
       if (!r.ok) setError(r.error ?? "Algo salió mal.");
     });
 
-  // La sección (y, en "Palabras y promesas", cuál de las dos) queda en la
-  // dirección: se puede compartir o recargar.
-  const guardarUrl = (id: Seccion, v: VistaPalabras) => {
-    const params = new URLSearchParams();
-    if (id !== "resumen") params.set("seccion", id);
-    if (id === "palabras" && v !== "palabras") params.set("vista", v);
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      query ? `?${query}` : window.location.pathname,
-    );
-  };
-
+  // La sección queda en la dirección: se puede compartir o recargar.
   const ir = (id: Seccion) => {
     setSeccion(id);
-    guardarUrl(id, vista);
-  };
-
-  const cambiarVista = (v: VistaPalabras) => {
-    setVista(v);
-    guardarUrl("palabras", v);
+    const query = id === "resumen" ? "" : `?seccion=${id}`;
+    window.history.replaceState(null, "", query || window.location.pathname);
   };
 
   // Lo que le toca a esta persona. Alimenta el resumen y los globos de la barra.
@@ -129,6 +111,15 @@ export function PanelPareja({
           : `Confirmar ${porConfirmar} acuerdos`,
     });
   }
+  if (promesasNuevas > 0) {
+    pendientes.push({
+      seccion: "palabras",
+      texto:
+        promesasNuevas === 1
+          ? `Ver la promesa nueva de ${nombrePareja}`
+          : `Ver las ${promesasNuevas} promesas nuevas de ${nombrePareja}`,
+    });
+  }
   if (plan.completados.length < plan.totalSemanas) {
     pendientes.push({
       seccion: "plan",
@@ -138,6 +129,7 @@ export function PanelPareja({
   const avisos: Partial<Record<Seccion, number>> = {
     checkin: checkin.yoRespondi ? 0 : 1,
     acuerdos: porConfirmar,
+    palabras: promesasNuevas,
   };
 
   const ultimaRecibida = afirmaciones.find((a) => !a.mia) ?? null;
@@ -261,15 +253,14 @@ export function PanelPareja({
           />
         )}
         {seccion === "palabras" && (
-          <BloquePalabras
-            vista={vista}
-            alCambiar={cambiarVista}
+          <BloquePalabrasYPromesas
             afirmaciones={afirmaciones}
             nombrePareja={nombrePareja}
             promesas={promesas}
             totalPromesas={totalPromesas}
             promesasCumplidas={promesasCumplidas}
             promesasDeLaPareja={promesasDeLaPareja}
+            promesasNuevas={promesasNuevas}
             pendiente={pendiente}
             correr={correr}
           />

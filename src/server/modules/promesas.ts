@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { couples, promises } from "../db/schema-app";
 import { fechaLocal } from "./fecha";
@@ -22,6 +22,18 @@ export async function listarPromesas(userId: string) {
  * la pareja deja de ser activa y nada se ve; si alguien se vincula con otra
  * persona, el id de la pareja nueva no coincide con el de lo compartido antes.
  */
+function deLaPareja(userId: string) {
+  return and(
+    eq(couples.estado, "activa"),
+    or(eq(couples.miembroA, userId), eq(couples.miembroB, userId)),
+    ne(promises.autorId, userId),
+    or(
+      eq(promises.autorId, couples.miembroA),
+      eq(promises.autorId, couples.miembroB),
+    ),
+  );
+}
+
 export async function listarPromesasDeLaPareja(userId: string) {
   return db
     .select({
@@ -37,18 +49,27 @@ export async function listarPromesasDeLaPareja(userId: string) {
     })
     .from(promises)
     .innerJoin(couples, eq(couples.id, promises.coupleId))
-    .where(
-      and(
-        eq(couples.estado, "activa"),
-        or(eq(couples.miembroA, userId), eq(couples.miembroB, userId)),
-        ne(promises.autorId, userId),
-        or(
-          eq(promises.autorId, couples.miembroA),
-          eq(promises.autorId, couples.miembroB),
-        ),
-      ),
-    )
+    .where(deLaPareja(userId))
     .orderBy(desc(promises.createdAt));
+}
+
+/**
+ * Cuántas de las promesas que la pareja comparte son nuevas para esta persona:
+ * compartidas o actualizadas (por ejemplo, cumplidas) después de `desde`. Sin
+ * `desde` cuentan todas. Usa la misma regla de visibilidad que la lista.
+ */
+export async function contarPromesasNuevasDeLaPareja(
+  userId: string,
+  desde: Date | null,
+) {
+  const [fila] = await db
+    .select({ n: count() })
+    .from(promises)
+    .innerJoin(couples, eq(couples.id, promises.coupleId))
+    .where(
+      and(deLaPareja(userId), desde ? gt(promises.updatedAt, desde) : undefined),
+    );
+  return fila?.n ?? 0;
 }
 
 /**
@@ -142,7 +163,9 @@ export async function promesaDelDia(userId: string, zona: string) {
       eq(promises.autorId, userId),
       or(isNull(promises.mostradaEn), sql`${promises.mostradaEn} < ${hoy}`),
     ),
-    orderBy: [asc(promises.mostradaEn), asc(promises.createdAt)],
+    // Las nunca mostradas primero: en Postgres, `asc` deja los nulos al final y
+    // una ya mostrada le ganaba siempre a una que nunca salió.
+    orderBy: [sql`${promises.mostradaEn} asc nulls first`, asc(promises.createdAt)],
   });
 
   if (!pendiente) return null;
@@ -153,6 +176,46 @@ export async function promesaDelDia(userId: string, zona: string) {
     .where(eq(promises.id, pendiente.id));
 
   return { ...pendiente, mostradaEn: hoy };
+}
+
+/**
+ * La promesa del día de una persona, con las que su pareja compartió.
+ *
+ * Si la pareja compartió alguna, los días impares toca una de ellas (una por
+ * vez, de la más antigua a la más reciente, sin guardar nada: se calcula del
+ * día) y los pares sigue el banco propio de siempre. Quien aún no guardó
+ * ninguna propia ve las de su pareja todos los días. `deNombre` dice de quién
+ * es cuando no es propia.
+ */
+export async function promesaDelDiaDeLosDos(
+  userId: string,
+  zona: string,
+  nombrePareja: string | null,
+) {
+  const compartidas = nombrePareja
+    ? (await listarPromesasDeLaPareja(userId)).reverse()
+    : [];
+  const dia = Math.floor(Date.parse(`${fechaLocal(zona)}T00:00:00Z`) / 86_400_000);
+  const deLaParejaHoy = (indice: number) => {
+    const p = compartidas[indice % compartidas.length];
+    return { texto: p.texto, cita: p.cita, contexto: p.contexto, createdAt: p.createdAt, deNombre: nombrePareja };
+  };
+
+  if (compartidas.length > 0 && dia % 2 !== 0) {
+    return deLaParejaHoy(Math.floor(dia / 2));
+  }
+
+  const propia = await promesaDelDia(userId, zona);
+  if (propia) {
+    return {
+      texto: propia.texto,
+      cita: propia.cita,
+      contexto: propia.contexto,
+      createdAt: propia.createdAt,
+      deNombre: null,
+    };
+  }
+  return compartidas.length > 0 ? deLaParejaHoy(dia) : null;
 }
 
 export async function contarPromesas(userId: string) {

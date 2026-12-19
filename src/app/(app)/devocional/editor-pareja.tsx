@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, EyeOff, Lock, Plus, Save } from "lucide-react";
+import { Check, Lock, Plus, Save } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
-import { EditorEnriquecido } from "@/components/editor-enriquecido";
+import { Input, Textarea } from "@/components/ui/field";
 import { TextoEnriquecido } from "@/components/texto-enriquecido";
+import { aTextoPlano } from "@/lib/texto-plano";
 import { Mensaje } from "./mensaje";
 import { CamposPasaje } from "./pasaje-campos";
 import {
@@ -33,14 +32,12 @@ export type DevocionalPareja = {
  * Elegir el pasaje del día. Cualquiera de los dos puede proponerlo, y solo
  * cabe uno por día: el servidor rechaza el segundo con un mensaje.
  *
- * Todo va en una tarjeta: el pasaje, el aviso de cómo sigue y el botón. El
- * título es opcional y queda plegado hasta que alguien lo pide.
+ * Todo va en una tarjeta: el pasaje, una línea de aviso y el botón. El título
+ * es opcional y queda plegado hasta que alguien lo pide.
  */
 export function FormularioPasajePareja({
-  nombrePareja,
   alCrear,
 }: {
-  nombrePareja: string;
   /** Si se pasa, la pantalla navega al devocional creado. */
   alCrear?: (id: string) => void;
 }) {
@@ -69,19 +66,14 @@ export function FormularioPasajePareja({
         <CamposPasaje placeholder="Eclesiastés 4:9-12" />
 
         {conTitulo ? (
-          <Field
-            htmlFor="titulo"
-            label="Título"
-            hint="Una frase para recordarlo"
-          >
-            <Input
-              id="titulo"
-              name="titulo"
-              maxLength={120}
-              placeholder="Cordón de tres dobleces"
-              autoFocus
-            />
-          </Field>
+          <Input
+            id="titulo"
+            name="titulo"
+            aria-label="Título"
+            maxLength={120}
+            placeholder="Título (opcional)"
+            autoFocus
+          />
         ) : (
           <button
             type="button"
@@ -93,15 +85,14 @@ export function FormularioPasajePareja({
           </button>
         )}
 
-        <p className="text-muted text-sm leading-relaxed">
-          {nombrePareja} verá el pasaje en cuanto lo guardes. Cada uno escribe por
-          separado y las respuestas se revelan cuando los dos terminan. Solo hay
-          un devocional de pareja al día.
+        <p className="text-muted flex items-center gap-1.5 text-xs">
+          <Lock className="size-3 shrink-0" aria-hidden />
+          Las respuestas se revelan cuando los dos escriban.
         </p>
 
         <div>
           <Button type="submit" loading={pendiente} className="w-full sm:w-auto">
-            Empezar el devocional
+            Empezar
           </Button>
           <Mensaje error={error} />
         </div>
@@ -118,15 +109,15 @@ export function FormularioPasajePareja({
 export function DevocionalParejaDetalle({
   devocional,
   nombrePareja,
-  miNombre,
   esDeHoy = true,
 }: {
   devocional: DevocionalPareja;
   nombrePareja: string;
-  miNombre: string;
   esDeHoy?: boolean;
 }) {
-  const [respuesta, setRespuesta] = useState(devocional.miRespuesta ?? "");
+  const [respuesta, setRespuesta] = useState(
+    aTextoPlano(devocional.miRespuesta ?? ""),
+  );
   const [guardado, setGuardado] = useState(devocional.yoRespondi);
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
@@ -141,107 +132,76 @@ export function DevocionalParejaDetalle({
 
   return (
     <div className="space-y-4">
-      <Card className="p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-2xl">{devocional.titulo ?? devocional.pasaje}</h2>
-            <p className="text-accent mt-1 text-sm font-medium">
-              {devocional.pasaje}
-            </p>
-          </div>
-          <Badge tone="honey">
-            Elegido por {devocional.elegidoPorMi ? miNombre : nombrePareja}
-          </Badge>
-        </div>
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-2xl leading-tight">
+          {devocional.titulo ?? devocional.pasaje}
+        </h2>
+        {devocional.titulo && (
+          <p className="text-accent mt-1 text-sm font-medium">
+            {devocional.pasaje}
+          </p>
+        )}
 
         {devocional.textoPasaje && (
-          <blockquote className="border-honey-500 mt-5 border-l-2 pl-4">
+          <blockquote className="border-honey-500 mt-4 border-l-2 pl-4">
             <p className="font-display text-lg leading-relaxed">
               {devocional.textoPasaje}
             </p>
           </blockquote>
         )}
-      </Card>
 
-      <Card className="p-6">
-        <div className="mb-2 flex items-baseline gap-2 text-sm">
-          <span id="etiqueta-mi-respuesta" className="font-medium">
-            Lo que Dios me dijo
-          </span>
-          <span className="text-muted text-xs">
-            {devocional.revelado
-              ? "Ya se reveló"
-              : "Solo tú lo ves hasta que los dos escriban"}
-          </span>
-        </div>
-        <EditorEnriquecido
-          valor={respuesta}
-          limite={4000}
-          idEtiqueta="etiqueta-mi-respuesta"
-          placeholder="No tiene que ser largo. Una frase honesta vale más que una página."
-          onCambio={(md) => {
-            setRespuesta(md);
+        <Textarea
+          aria-label="Lo que Dios te dijo"
+          className="mt-5 min-h-32"
+          maxLength={4000}
+          value={respuesta}
+          placeholder="Lo que Dios te dijo. Una frase honesta basta."
+          onChange={(e) => {
+            setRespuesta(e.target.value);
             setGuardado(false);
           }}
         />
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Button
             onClick={guardar}
             loading={pendiente}
-            disabled={!respuesta.trim()}
+            disabled={!respuesta.trim() || guardado}
           >
-            <Save className="size-4" aria-hidden />
+            {guardado ? (
+              <Check className="size-4" aria-hidden />
+            ) : (
+              <Save className="size-4" aria-hidden />
+            )}
             {guardado ? "Guardado" : "Guardar"}
           </Button>
-          {guardado && (
-            <span className="text-muted flex items-center gap-1.5 text-sm">
-              <Check
-                className="size-4 text-emerald-700 dark:text-emerald-400"
-                aria-hidden
-              />
-              Tu respuesta está guardada
-            </span>
+
+          {!devocional.revelado && (
+            <p className="text-muted flex items-center gap-1.5 text-xs">
+              <Lock className="size-3 shrink-0" aria-hidden />
+              Se revela cuando los dos escriban
+            </p>
           )}
         </div>
 
         {!esDeHoy && (
-          <p className="text-muted mt-3 text-sm leading-relaxed">
-            Es un devocional de otro día: puedes escribirlo o cambiarlo, pero no
-            cuenta para la racha de hoy.
+          <p className="text-muted mt-3 text-xs">
+            De otro día: no cuenta para la racha de hoy.
           </p>
         )}
 
         <Mensaje error={error} />
       </Card>
 
-      <Card className="p-6">
-        <div className="flex items-center gap-2">
-          <EyeOff className="text-muted size-4" aria-hidden />
-          <p className="text-muted text-xs tracking-wide uppercase">
-            Lo que escribió {nombrePareja}
-          </p>
-        </div>
-
-        {devocional.revelado ? (
+      {devocional.revelado && (
+        <Card className="p-5 sm:p-6">
+          <p className="text-sm font-medium">{nombrePareja}</p>
           <TextoEnriquecido
-            className="mt-3"
+            className="mt-2"
             markdown={devocional.respuestaPareja ?? ""}
           />
-        ) : (
-          <div className="mt-4 flex items-start gap-3">
-            <Lock className="text-muted mt-0.5 size-5 shrink-0" aria-hidden />
-            <div>
-              <p className="font-medium">Todavía no se revela</p>
-              <p className="text-muted mt-1 text-sm leading-relaxed">
-                {devocional.parejaRespondio
-                  ? `${nombrePareja} ya escribió. Guarda lo tuyo y se revelan las dos.`
-                  : `${nombrePareja} aún no ha escrito. Cuando termine, los dos verán la respuesta del otro al mismo tiempo.`}
-              </p>
-            </div>
-          </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

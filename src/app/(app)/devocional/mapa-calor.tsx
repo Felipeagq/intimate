@@ -2,17 +2,13 @@ import { cn, formatDate } from "@/lib/utils";
 
 const NIVELES = [
   { clase: "bg-ink-700/8 dark:bg-white/8", texto: "sin registro" },
-  {
-    clase: "bg-ink-700/15 dark:bg-white/15 ring-1 ring-dashed ring-ink-700/30",
-    texto: "día de gracia",
-  },
   { clase: "bg-honey-300", texto: "oraste" },
-  { clase: "bg-honey-500", texto: "devocional completo" },
+  { clase: "bg-honey-500", texto: "devocional" },
 ];
 
 /** Cuántos días de los últimos cuatro meses tienen oración registrada. */
 export function diasConRegistro(dias: { nivel: number }[]) {
-  return dias.filter((d) => d.nivel >= 2).length;
+  return dias.filter((d) => d.nivel >= 1).length;
 }
 
 /**

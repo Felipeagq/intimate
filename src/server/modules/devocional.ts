@@ -22,6 +22,11 @@ export type DevocionalPareja = {
   revelado: boolean;
 };
 
+/**
+ * Devocional personal (método SOAP). Ya no se pueden crear ni editar: el
+ * devocional solo se hace en pareja. Los que ya existían se conservan y se
+ * leen desde el historial, solo para quien los escribió.
+ */
 export type DevocionalPersonal = {
   id: string;
   fechaLocal: string;
@@ -176,127 +181,6 @@ export async function guardarRespuesta(
   return { registroDeHoy: devocional.fechaLocal === fechaLocal(zona) };
 }
 
-// ------------------------------------------------------ Devocional personal
-
-/**
- * El devocional personal en el que se está trabajando hoy. Desde que se puede
- * tener más de uno por día, es el más reciente: los anteriores se abren desde
- * el historial.
- */
-export async function devocionalPersonalAbierto(userId: string, zona: string) {
-  const [fila] = await db
-    .select()
-    .from(devotionals)
-    .where(
-      and(
-        eq(devotionals.autorId, userId),
-        eq(devotionals.scope, "personal"),
-        eq(devotionals.fechaLocal, fechaLocal(zona)),
-      ),
-    )
-    .orderBy(desc(devotionals.updatedAt))
-    .limit(1);
-
-  return fila ?? null;
-}
-
-export async function crearDevocionalPersonal(
-  userId: string,
-  zona: string,
-  datos: { pasaje: string; textoPasaje?: string },
-) {
-  const [fila] = await db
-    .insert(devotionals)
-    .values({
-      autorId: userId,
-      scope: "personal",
-      fechaLocal: fechaLocal(zona),
-      pasaje: datos.pasaje,
-      textoPasaje: datos.textoPasaje ?? null,
-    })
-    .returning();
-
-  return fila;
-}
-
-/**
- * Guarda el borrador del SOAP. Se llama en cada paso, así que cerrar la app a
- * mitad y volver deja el devocional donde estaba.
- *
- * Con `id` edita ese devocional (el historial permite retomar uno de otro
- * día); sin `id` continúa el de hoy o lo crea.
- */
-export async function guardarDevocionalPersonal(
-  userId: string,
-  zona: string,
-  datos: {
-    id?: string;
-    pasaje: string;
-    textoPasaje?: string;
-    observacion?: string;
-    aplicacion?: string;
-    oracion?: string;
-    completado?: boolean;
-  },
-) {
-  const existente = datos.id
-    ? await db.query.devotionals.findFirst({
-        where: and(
-          eq(devotionals.id, datos.id),
-          // El dueño y el tipo se comprueban en la consulta: un id de otra
-          // persona simplemente no existe para ella.
-          eq(devotionals.autorId, userId),
-          eq(devotionals.scope, "personal"),
-        ),
-      })
-    : await devocionalPersonalAbierto(userId, zona);
-
-  if (datos.id && !existente) throw new Error("Devocional no encontrado.");
-
-  const valores = {
-    pasaje: datos.pasaje,
-    textoPasaje: datos.textoPasaje ?? null,
-    observacion: datos.observacion ?? null,
-    aplicacion: datos.aplicacion ?? null,
-    oracion: datos.oracion ?? null,
-    completado: datos.completado ?? false,
-    updatedAt: new Date(),
-  };
-
-  const fila = existente
-    ? (
-        await db
-          .update(devotionals)
-          .set(valores)
-          .where(eq(devotionals.id, existente.id))
-          .returning()
-      )[0]
-    : (
-        await db
-          .insert(devotionals)
-          .values({
-            autorId: userId,
-            scope: "personal",
-            fechaLocal: fechaLocal(zona),
-            ...valores,
-          })
-          .returning()
-      )[0];
-
-  // Cuenta para la racha solo si incluye la sección Oración, como define el
-  // documento, y solo si es el devocional de hoy: terminar uno de hace tres
-  // días no revive la racha de ese día.
-  if (
-    datos.completado &&
-    datos.oracion?.trim() &&
-    fila.fechaLocal === fechaLocal(zona)
-  ) {
-    await registrarOracion(userId, zona, { origen: "devocional" });
-  }
-
-  return fila;
-}
-
 // ----------------------------------------------------------------- Historial
 
 export type ItemDevocional = {
@@ -313,11 +197,9 @@ export type ItemDevocional = {
   parejaRespondio: boolean;
 };
 
-export type TipoHistorial = "todos" | "personal" | "pareja";
-
 /**
- * Todo lo que esta persona ha hecho: sus devocionales personales y los de la
- * pareja a la que pertenece hoy.
+ * Todo lo que esta persona ha hecho: los devocionales de la pareja a la que
+ * pertenece hoy y, si los tiene, los personales de antes (ya no se crean).
  *
  * La lista no lleva ningún texto escrito —ni el propio ni el del otro—, solo
  * el pasaje y en qué estado quedó. Así una pantalla de resumen no puede
@@ -326,28 +208,21 @@ export type TipoHistorial = "todos" | "personal" | "pareja";
 export async function listarDevocionales(
   userId: string,
   coupleId: string | null,
-  opciones: { tipo?: TipoHistorial; limite?: number } = {},
+  opciones: { limite?: number } = {},
 ): Promise<ItemDevocional[]> {
-  const tipo = opciones.tipo ?? "todos";
   const limite = opciones.limite ?? 200;
 
-  if (coupleId && tipo !== "personal") await exigirMiembro(userId, coupleId);
-  if (tipo === "pareja" && !coupleId) return [];
+  if (coupleId) await exigirMiembro(userId, coupleId);
 
   const mios = and(
     eq(devotionals.autorId, userId),
     eq(devotionals.scope, "personal"),
   );
-  const deLaPareja =
-    coupleId && tipo !== "personal"
-      ? and(
-          eq(devotionals.coupleId, coupleId),
-          eq(devotionals.scope, "pareja"),
-        )
-      : undefined;
+  const deLaPareja = coupleId
+    ? and(eq(devotionals.coupleId, coupleId), eq(devotionals.scope, "pareja"))
+    : undefined;
 
-  const filtro =
-    tipo === "pareja" ? deLaPareja : deLaPareja ? or(mios, deLaPareja) : mios;
+  const filtro = deLaPareja ? or(mios, deLaPareja) : mios;
 
   const filas = await db
     .select()

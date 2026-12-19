@@ -33,7 +33,7 @@ const pilares = [
   {
     icon: Sparkles,
     title: "Tiempo personal",
-    body: "Tu devocional, tus promesas y tu oración siguen siendo tuyos. Compartes solo lo que decides compartir.",
+    body: "Tus promesas y tus peticiones de oración siguen siendo tuyas. Compartes solo lo que decides compartir.",
   },
 ];
 
@@ -80,7 +80,7 @@ const faqs = [
   },
   {
     q: "¿Pueden ver lo que escribo?",
-    a: "Solo lo que decidas compartir. Tu devocional personal y tus peticiones privadas no son visibles para nadie más, ni para tu pareja ni para nosotros. Tus promesas también son privadas, hasta que decidas compartir alguna con tu pareja; tú eliges cuáles y puedes dejar de compartirlas cuando quieras.",
+    a: "Solo lo que decidas compartir. Tus peticiones de oración privadas no son visibles para nadie más, ni para tu pareja ni para nosotros. En el devocional, la respuesta de tu pareja se revela cuando los dos ya escribieron. Tus promesas también son privadas, hasta que decidas compartir alguna con tu pareja; tú eliges cuáles y puedes dejar de compartirlas cuando quieras.",
   },
   {
     q: "¿De qué iglesia es?",

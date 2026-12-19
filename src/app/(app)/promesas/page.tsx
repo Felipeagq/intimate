@@ -5,5 +5,5 @@ import { redirect } from "next/navigation";
  * conserva para que los enlaces y favoritos viejos sigan funcionando.
  */
 export default function PromesasPage() {
-  redirect("/pareja?seccion=palabras&vista=promesas");
+  redirect("/pareja?seccion=palabras#promesas");
 }

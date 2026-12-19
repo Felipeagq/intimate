@@ -33,14 +33,16 @@ export async function registrarOracion(
   return hoy;
 }
 
+/**
+ * Lo personal de la oración: no hay racha propia. La única racha es la de la
+ * pareja (`resumenRachaDePareja`); aquí quedan el registro de hoy, la
+ * constancia del mes, los minutos y el mapa de días.
+ */
 export type MetricasOracion = {
   hoyRegistrado: boolean;
-  racha: number;
-  masLarga: number;
   constanciaDelMes: number;
   minutosEstaSemana: number;
-  diasDeGracia: string[];
-  /** 0 sin registro · 1 gracia · 2 oró · 3 devocional. */
+  /** 0 sin registro · 1 oró · 2 devocional. */
   mapaCalor: { fecha: string; nivel: number }[];
 };
 
@@ -58,22 +60,14 @@ export async function obtenerMetricas(
     .orderBy(desc(prayerLogs.fechaLocal));
 
   const fechas = registros.map((r) => r.fechaLocal);
-  const { actual, diasDeGracia } = calcularRacha(fechas, hoy);
 
   const porFecha = new Map(registros.map((r) => [r.fechaLocal, r]));
-  const gracia = new Set(diasDeGracia);
 
   const mapaCalor: { fecha: string; nivel: number }[] = [];
   for (let i = 0; i < 119; i++) {
     const fecha = sumarDias(desde, i);
     const registro = porFecha.get(fecha);
-    const nivel = registro
-      ? registro.origen === "devocional"
-        ? 3
-        : 2
-      : gracia.has(fecha)
-        ? 1
-        : 0;
+    const nivel = registro ? (registro.origen === "devocional" ? 2 : 1) : 0;
     mapaCalor.push({ fecha, nivel });
   }
 
@@ -89,25 +83,27 @@ export async function obtenerMetricas(
 
   return {
     hoyRegistrado: porFecha.has(hoy),
-    racha: actual,
-    masLarga: rachaMasLarga(fechas),
     constanciaDelMes:
       diasDelMes > 0 ? Math.round((conRegistroEsteMes / diasDelMes) * 100) : 0,
     minutosEstaSemana,
-    diasDeGracia,
     mapaCalor,
   };
 }
 
-/** Días en que los dos oraron. Es la métrica norte del producto. */
-export async function rachaDePareja(
+/**
+ * La racha de pareja: cada día cuenta si los dos oraron (escribir el
+ * devocional de hoy ya cuenta como oración). Es la métrica norte del producto
+ * y la única racha de la app. Trae la actual, que perdona un día de gracia por
+ * semana, y la mejor de siempre.
+ */
+export async function resumenRachaDePareja(
   coupleId: string,
   zona: string,
-): Promise<number> {
+): Promise<{ actual: number; masLarga: number }> {
   const pareja = await db.query.couples.findFirst({
     where: eq(couples.id, coupleId),
   });
-  if (!pareja) return 0;
+  if (!pareja) return { actual: 0, masLarga: 0 };
 
   // Los días en que ambos registraron los agrupa Postgres, no JavaScript.
   const ambos = await db
@@ -117,10 +113,19 @@ export async function rachaDePareja(
     .groupBy(prayerLogs.fechaLocal)
     .having(sql`count(distinct ${prayerLogs.userId}) = 2`);
 
-  return calcularRacha(
-    ambos.map((f) => f.fecha),
-    fechaLocal(zona),
-  ).actual;
+  const fechas = ambos.map((f) => f.fecha);
+  return {
+    actual: calcularRacha(fechas, fechaLocal(zona)).actual,
+    masLarga: rachaMasLarga(fechas),
+  };
+}
+
+/** Solo la racha actual de la pareja. */
+export async function rachaDePareja(
+  coupleId: string,
+  zona: string,
+): Promise<number> {
+  return (await resumenRachaDePareja(coupleId, zona)).actual;
 }
 
 // ------------------------------------------------------------ Peticiones

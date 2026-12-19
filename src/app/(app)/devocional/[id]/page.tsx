@@ -1,14 +1,13 @@
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { contextoApp } from "@/server/session";
 import { obtenerDevocional } from "@/server/modules/devocional";
 import { fechaLocal } from "@/server/modules/fecha";
 import { formatDateOnly } from "@/lib/utils";
 import { DevocionalParejaDetalle } from "../editor-pareja";
-import { EditorPersonal } from "../editor-personal";
+import { DevocionalPersonalLectura } from "../devocional-personal-lectura";
 
-export const metadata = { title: "Devocional" };
+export const metadata = { title: "Devocionales" };
 
 // Un id que no es UUID no llega a la base: la consulta fallaría con un error
 // de tipo en lugar de un 404 limpio.
@@ -44,22 +43,19 @@ export default async function DevocionalDetallePage({
     <div>
 
       <PageHeader
-        volver={{ href: "/devocional/historial", etiqueta: "Todos los devocionales" }}
-        eyebrow={encontrado.tipo === "pareja" ? "En pareja" : "Personal"}
+        volver={{ href: "/devocional/historial", etiqueta: "Historial" }}
+        eyebrow={encontrado.tipo === "personal" ? "Personal · anterior" : undefined}
         title={esDeHoy ? "Hoy" : titulo}
-        description={esDeHoy ? titulo : undefined}
-        action={esDeHoy ? <Badge tone="honey">Cuenta para hoy</Badge> : undefined}
       />
 
       {encontrado.tipo === "pareja" ? (
         <DevocionalParejaDetalle
           devocional={encontrado.pareja}
           nombrePareja={ctx.pareja?.parejaNombre ?? "tu pareja"}
-          miNombre={ctx.nombre}
           esDeHoy={esDeHoy}
         />
       ) : (
-        <EditorPersonal inicial={encontrado.personal} esDeHoy={esDeHoy} />
+        <DevocionalPersonalLectura devocional={encontrado.personal} />
       )}
     </div>
   );

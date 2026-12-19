@@ -307,23 +307,40 @@ async function main() {
     "el devocional contó como oración de hoy",
     metricas.hoyRegistrado === true,
   );
-  comprobar("la racha personal arranca en 1", metricas.racha === 1);
+  comprobar(
+    "ya no hay racha personal, solo la de pareja",
+    !("racha" in metricas) && !("masLarga" in metricas),
+  );
 
   const rachaPareja = await oracion.rachaDePareja(coupleId, ZONA);
   comprobar("la racha de pareja es 1: los dos oraron", rachaPareja === 1);
+  const resumenPareja = await oracion.resumenRachaDePareja(coupleId, ZONA);
+  comprobar(
+    "el resumen trae la actual y la mejor",
+    resumenPareja.actual === 1 && resumenPareja.masLarga >= 1,
+  );
 
   console.log("\n— Historial de devocionales —");
-  const p1 = await devocional.crearDevocionalPersonal(ana.id, ZONA, {
-    pasaje: "Salmo 23",
-  });
-  const p2 = await devocional.crearDevocionalPersonal(ana.id, ZONA, {
-    pasaje: "Juan 15",
-  });
-  comprobar("caben varios devocionales personales el mismo día", p1.id !== p2.id);
+  comprobar(
+    "el devocional personal ya no se puede crear ni editar",
+    !("crearDevocionalPersonal" in devocional) &&
+      !("guardarDevocionalPersonal" in devocional) &&
+      !("devocionalPersonalAbierto" in devocional),
+  );
+
+  // Los que ya existían de antes se conservan: se siembran directo, porque
+  // ya no hay función que los cree.
+  const [p1, p2] = await db
+    .insert(devotionals)
+    .values([
+      { autorId: ana.id, scope: "personal", fechaLocal: fechaLocal(ZONA), pasaje: "Salmo 23" },
+      { autorId: ana.id, scope: "personal", fechaLocal: fechaLocal(ZONA), pasaje: "Juan 15" },
+    ])
+    .returning();
 
   const historial = await devocional.listarDevocionales(ana.id, coupleId);
   comprobar(
-    "el historial trae los personales y el de pareja",
+    "el historial trae los personales de antes y el de pareja",
     historial.some((i) => i.id === p1.id && i.tipo === "personal") &&
       historial.some((i) => i.id === p2.id && i.tipo === "personal") &&
       historial.some((i) => i.id === dev.id && i.tipo === "pareja"),
@@ -347,25 +364,11 @@ async function main() {
     historial.find((i) => i.id === dev.id)?.completado === true,
   );
 
-  const soloPersonales = await devocional.listarDevocionales(ana.id, coupleId, {
-    tipo: "personal",
-  });
   comprobar(
-    "el filtro Personales no mezcla los de pareja",
-    soloPersonales.length >= 2 &&
-      soloPersonales.every((i) => i.tipo === "personal"),
-  );
-  const soloPareja = await devocional.listarDevocionales(ana.id, coupleId, {
-    tipo: "pareja",
-  });
-  comprobar(
-    "el filtro En pareja no mezcla los personales",
-    soloPareja.length === 1 && soloPareja[0].id === dev.id,
-  );
-  comprobar(
-    "sin pareja, el filtro En pareja viene vacío",
-    (await devocional.listarDevocionales(ana.id, null, { tipo: "pareja" }))
-      .length === 0,
+    "sin pareja, el historial trae solo lo personal de antes",
+    (await devocional.listarDevocionales(ana.id, null)).every(
+      (i) => i.tipo === "personal",
+    ),
   );
   comprobar(
     "el historial de Beto no incluye los devocionales personales de Ana",
@@ -401,16 +404,10 @@ async function main() {
     "un tercero no encuentra el devocional de esa pareja",
     (await devocional.obtenerDevocional(ajeno.id, dev.id)) === null,
   );
-  let noEditable = false;
-  try {
-    await devocional.guardarDevocionalPersonal(ajeno.id, ZONA, {
-      id: p1.id,
-      pasaje: "Salmo 23",
-    });
-  } catch {
-    noEditable = true;
-  }
-  comprobar("ni puede editar un devocional personal ajeno", noEditable);
+  comprobar(
+    "ni lee un devocional personal de antes que no es suyo",
+    (await devocional.obtenerDevocional(ajeno.id, p1.id)) === null,
+  );
   await db.delete(user).where(eq(user.id, ajeno.id));
 
   let repetido = false;
@@ -423,26 +420,28 @@ async function main() {
   }
   comprobar("el devocional de pareja sigue siendo uno al día", repetido);
 
-  // Terminar uno de otro día no puede rellenar la racha hacia atrás.
+  // Responder el devocional de otro día no puede rellenar la racha hacia atrás.
   const [atrasado] = await db
     .insert(devotionals)
     .values({
       autorId: ana.id,
-      scope: "personal",
+      coupleId,
+      scope: "pareja",
       fechaLocal: sumarDias(fechaLocal(ZONA), -1),
       pasaje: "Salmo 1",
     })
     .returning();
-  await devocional.guardarDevocionalPersonal(ana.id, ZONA, {
-    id: atrasado.id,
-    pasaje: "Salmo 1",
-    oracion: "Gracias por lo de ayer.",
-    completado: true,
-  });
+  const rAtrasado = await devocional.guardarRespuesta(
+    ana.id,
+    atrasado.id,
+    "Gracias por lo de ayer.",
+    ZONA,
+  );
+  comprobar("responder uno de ayer no cuenta como oración de hoy", rAtrasado.registroDeHoy === false);
   const trasAtrasado = await oracion.obtenerMetricas(ana.id, ZONA);
   comprobar(
-    "terminar un devocional de otro día no infla la racha",
-    trasAtrasado.racha === 1,
+    "responder un devocional de otro día no infla la racha de pareja",
+    (await oracion.rachaDePareja(coupleId, ZONA)) === 1,
   );
   comprobar(
     "y el devocional de hoy sigue contando",
@@ -638,14 +637,14 @@ async function main() {
   const modulos = await estadisticas.desgloseModulos();
   const mod = (nombre: string) =>
     modulos.find((m) => m.modulo === nombre)?.estaSemana ?? 0;
-  comprobar("el desglose cubre los siete módulos", modulos.length === 7);
+  comprobar("el desglose cubre los seis módulos", modulos.length === 6);
   comprobar("cuenta el devocional de pareja", mod("Devocional de pareja") >= 1);
   comprobar("cuenta las promesas", mod("Promesas guardadas") >= 1);
   comprobar("cuenta los acuerdos", mod("Acuerdos propuestos") >= 1);
   comprobar("cuenta los dos check-ins", mod("Check-ins respondidos") >= 2);
   comprobar(
-    "el devocional personal no se mezcla con el de pareja",
-    mod("Devocional personal") === 0 || mod("Devocional personal") !== mod("Devocional de pareja"),
+    "el devocional personal anterior ya no aparece en el desglose",
+    !modulos.some((m) => m.modulo === "Devocional personal"),
   );
 
   const cohortes = await estadisticas.retencionPorCohorte();

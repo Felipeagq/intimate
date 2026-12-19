@@ -25,7 +25,8 @@ function MensajeError({ mensaje, className }: { mensaje: string; className?: str
  * necesitan lo mismo y antes eran dos componentes casi iguales:
  *
  *  - `fila`: una línea dentro de la lista "Hoy" de Inicio, con un toque.
- *  - `tarjeta`: la de la pantalla de Oración, que además deja anotar minutos.
+ *  - `tarjeta`: la de la pantalla de Devocionales, que además deja anotar
+ *    minutos.
  */
 export function RegistrarOracion({
   yaRegistrado,
@@ -59,9 +60,7 @@ export function RegistrarOracion({
           hecho={registrado}
           titulo="Oración"
           detalle={
-            registrado
-              ? "Hoy ya oraste. Cuenta para tu racha."
-              : "Sin registrar hoy."
+            registrado ? "Hoy ya oraste." : "Sin registrar hoy."
           }
           accion={
             !registrado && (
@@ -100,16 +99,9 @@ export function RegistrarOracion({
               <HandHeart className="size-5" />
             )}
           </span>
-          <div>
-            <p className="text-lg leading-snug font-medium">
-              {registrado ? "Hoy ya oraste" : "Hoy oré"}
-            </p>
-            <p className="text-muted text-sm">
-              {registrado
-                ? "Puedes añadir los minutos si quieres medirlos."
-                : "Un toque. Los minutos son opcionales."}
-            </p>
-          </div>
+          <p className="text-lg leading-snug font-medium">
+            {registrado ? "Hoy ya oraste" : "Hoy oré"}
+          </p>
         </div>
 
         <div className="flex gap-2">

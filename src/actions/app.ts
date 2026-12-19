@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { contextoParaAccion } from "@/server/session";
+import { guardarPromesasVistas } from "@/server/promesas-vistas";
 import * as oracionModulo from "@/server/modules/oracion";
 import * as promesasModulo from "@/server/modules/promesas";
 import * as parejaModulo from "@/server/modules/pareja";
@@ -53,7 +54,7 @@ export async function registrarOracion(minutos?: number) {
         minutos: minutos && minutos > 0 ? minutos : undefined,
         origen: minutos ? "temporizador" : "check-in",
       }),
-    ["/inicio", "/oracion"],
+    ["/inicio", "/devocional"],
   );
 }
 
@@ -70,7 +71,7 @@ export async function crearPeticion(entrada: z.input<typeof esquemaPeticion>) {
       ...datos,
       coupleId: ctx.pareja?.coupleId ?? null,
     });
-  }, ["/oracion"]);
+  }, ["/devocional"]);
 }
 
 export async function cambiarEstadoPeticion(
@@ -81,7 +82,7 @@ export async function cambiarEstadoPeticion(
   return ejecutar(
     (ctx) =>
       oracionModulo.cambiarEstadoPeticion(ctx.userId, peticionId, estado, nota),
-    ["/oracion"],
+    ["/devocional"],
   );
 }
 
@@ -115,6 +116,16 @@ export async function compartirPromesa(promesaId: string, compartir: boolean) {
   return ejecutar(
     (ctx) => promesasModulo.compartirPromesa(ctx.userId, promesaId, compartir),
     ["/pareja"],
+  );
+}
+
+/** Marca que la persona ya vio lo que su pareja compartió: apaga el aviso. */
+export async function marcarPromesasVistas() {
+  return ejecutar(
+    async (ctx) => {
+      await guardarPromesasVistas(ctx.userId);
+    },
+    ["/pareja", "/inicio"],
   );
 }
 
@@ -191,56 +202,6 @@ export async function guardarRespuestaDevocional(
       texto,
       ctx.zona,
     );
-  }, RUTAS_DEVOCIONAL);
-}
-
-const esquemaSoap = z.object({
-  // Con id edita ese devocional; sin id continúa el de hoy o lo crea. El
-  // módulo comprueba que el id sea de esta persona.
-  id: z.string().uuid().optional(),
-  pasaje: z.string().trim().min(2, "Escribe el pasaje.").max(120),
-  textoPasaje: z.string().trim().max(4000).optional(),
-  observacion: z.string().trim().max(LIMITE_RICO).optional(),
-  aplicacion: z.string().trim().max(LIMITE_RICO).optional(),
-  oracion: z.string().trim().max(LIMITE_RICO).optional(),
-  completado: z.boolean().optional(),
-});
-
-export async function guardarDevocionalPersonal(
-  entrada: z.input<typeof esquemaSoap>,
-) {
-  return ejecutar(
-    async (ctx) => {
-      const datos = esquemaSoap.parse(entrada);
-      const fila = await devocionalModulo.guardarDevocionalPersonal(
-        ctx.userId,
-        ctx.zona,
-        datos,
-      );
-      // La pantalla se queda con el id para que los guardados siguientes
-      // editen este devocional en lugar de crear otro.
-      return { id: fila.id };
-    },
-    [...RUTAS_DEVOCIONAL, "/oracion"],
-  );
-}
-
-const esquemaDevocionalNuevo = z.object({
-  pasaje: z.string().trim().min(2, "Escribe el pasaje.").max(120),
-  textoPasaje: z.string().trim().max(4000).optional(),
-});
-
-export async function crearDevocionalPersonal(
-  entrada: z.input<typeof esquemaDevocionalNuevo>,
-) {
-  return ejecutar(async (ctx) => {
-    const datos = esquemaDevocionalNuevo.parse(entrada);
-    const fila = await devocionalModulo.crearDevocionalPersonal(
-      ctx.userId,
-      ctx.zona,
-      datos,
-    );
-    return { id: fila.id };
   }, RUTAS_DEVOCIONAL);
 }
 

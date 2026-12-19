@@ -55,9 +55,3 @@ export type Correr = (
 ) => void;
 
 export type Seccion = "resumen" | "checkin" | "plan" | "acuerdos" | "palabras";
-
-/**
- * Dentro de "Palabras y promesas": cuál se está viendo. "de-pareja" son las
- * promesas que la otra persona compartió; solo existe si hay pareja.
- */
-export type VistaPalabras = "palabras" | "promesas" | "de-pareja";

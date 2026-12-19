@@ -2,6 +2,7 @@ import { AppShell } from "@/components/app-shell";
 import { DetectarZona } from "@/components/detectar-zona";
 import { contextoApp, rachaCompartida } from "@/server/session";
 import { avisosDeNavegacion, SIN_AVISOS } from "@/server/modules/avisos";
+import { leerPromesasVistas } from "@/server/promesas-vistas";
 
 export default async function AppLayout({
   children,
@@ -14,7 +15,9 @@ export default async function AppLayout({
   const [racha, avisos] = ctx.pareja
     ? await Promise.all([
         rachaCompartida(ctx.pareja.coupleId, ctx.zona),
-        avisosDeNavegacion(ctx.userId, ctx.pareja.coupleId, ctx.zona),
+        leerPromesasVistas(ctx.userId).then((vistas) =>
+          avisosDeNavegacion(ctx.userId, ctx.pareja!.coupleId, ctx.zona, vistas),
+        ),
       ])
     : [0, SIN_AVISOS];
 

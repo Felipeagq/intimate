@@ -49,11 +49,6 @@ export function CamposPasaje({ placeholder }: { placeholder: string }) {
 
   return (
     <div>
-      <h2 className="text-lg">Pasaje</h2>
-      <p className="text-muted mb-3 text-sm leading-relaxed">
-        ¿Qué vas a leer hoy? Escribe la cita y busca el texto.
-      </p>
-
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           id="pasaje"
